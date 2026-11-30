@@ -292,17 +292,19 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
   const MIN_MIDI = 21;
   const MAX_MIDI = 108;
   const FFT_SIZE = 32768;
-  const HIT_TOLERANCE_CENTS = 45;
-  const CORE_HARMONIC_THRESHOLD = 0.38;
-  const ACTIVATE_HITS = 2;
-  const RELEASE_MISSES = 5;
+  const HIT_TOLERANCE_CENTS = 35;
+  const CORE_HARMONIC_THRESHOLD = 0.48;
+  const ACTIVATE_HITS = 4;
+  const RELEASE_MISSES = 6;
   const ANALYSIS_INTERVAL_MS = 30;
-  const MIN_INPUT_RMS = 0.00024;
+  const MIN_INPUT_RMS = 0.00055;
   const MAX_POLYPHONY = 12;
   const FALL_SECONDS = 2.2;
   const HIT_EARLY_WINDOW = 0.32;
   const HIT_LATE_WINDOW = 0.62;
   const HARMONIC_WEIGHTS = [1.65,1.15,0.90,0.72,0.58,0.48,0.40,0.34,0.30,0.26];
+  const PLAYBACK_LOOKAHEAD_SECONDS = 6;
+  const PLAYBACK_SCHEDULER_INTERVAL_MS = 120;
   const STORAGE_KEY = 'gdt-music-score-v1';
 
   const $ = id => document.getElementById(id);
@@ -356,11 +358,17 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
   let starting = false;
 
   let playbackContext = null;
-  let playbackTimer = 0;
+  let playbackScheduleTimer = 0;
+  let playbackScheduleIndex = 0;
   let playbackFrame = 0;
   let playbackStartAt = 0;
   let playbackDuration = 0;
   let playbackNotes = [];
+  let playbackPianoWave = null;
+  let playbackMasterGain = null;
+  let playbackVisualEvents = [];
+  let playbackVisualIndex = 0;
+  let playbackActiveCounts = new Map();
   let playbackActiveMidis = new Set();
 
   let challengeRunning = false;
@@ -643,7 +651,7 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
       if (centsError > HIT_TOLERANCE_CENTS) return {value:0,peak};
 
       const relativeLevel = peak / maxMagnitude;
-      if (relativeLevel < 0.00035) return {value:0,peak};
+      if (relativeLevel < 0.0007) return {value:0,peak};
 
       let floorSum = 0;
       let floorCount = 0;
@@ -658,8 +666,8 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
       const localFloor = floorCount ? floorSum / floorCount : 0;
       const ratio = peak / (localFloor + 1e-8);
       const contrastDb = 20 * Math.log10(ratio);
-      const contrast = Math.max(0,Math.min(1,(contrastDb - 3.5) / 12));
-      const amplitudeGate = Math.max(0,Math.min(1,relativeLevel / 0.0012));
+      const contrast = Math.max(0,Math.min(1,(contrastDb - 5.5) / 14));
+      const amplitudeGate = Math.max(0,Math.min(1,relativeLevel / 0.0025));
       return {value:contrast * amplitudeGate,peak,frequency:estimatedFrequency};
     }
 
@@ -695,10 +703,10 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
       const supportCount = harmonicEvidence.filter(value => value > 0.15).length;
       const score = weightedScore / (totalWeight || 1);
       const enoughHarmonics = harmonicEvidence.length >= 4
-        ? coreStrongCount >= 1 && supportCount >= 2
+        ? coreStrongCount >= 2 && supportCount >= 3
         : supportCount >= Math.min(2,harmonicEvidence.length);
 
-      if (fundamentalEvidence > 0.12 && fundamentalAmplitude / maxMagnitude > 0.008 && enoughHarmonics && score > 0.10) {
+      if (fundamentalEvidence > 0.20 && fundamentalAmplitude / maxMagnitude > 0.018 && enoughHarmonics && score > 0.14) {
         candidates.push({
           midi,
           frequency:rootFrequency || fundamentalHz,
@@ -714,38 +722,43 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
 
     const strongestScore = Math.max(...candidates.map(candidate => candidate.score));
     const viable = candidates
-      .filter(candidate => candidate.score >= Math.max(0.09,strongestScore * 0.15))
+      .filter(candidate => candidate.score >= Math.max(0.14,strongestScore * 0.30))
       .sort((a,b) => a.midi-b.midi);
 
     const selected = [];
+    // Keep rejected partial candidates as possible parents too. If a real note
+    // is hidden under a bass partial, its own upper partials must not reappear
+    // as phantom notes.
+    const harmonicParents = [];
     for (const candidate of viable) {
       let expectedHarmonicAmplitude = 0;
       let strongestLowerScore = 0;
       let hasHarmonicParent = false;
 
-      for (const lower of selected) {
+      for (const lower of harmonicParents) {
         const ratio = candidate.nominalFrequency / lower.nominalFrequency;
         const harmonic = Math.round(ratio);
         if (harmonic < 2 || harmonic > 16) continue;
 
         const harmonicErrorCents = Math.abs(1200 * Math.log2(ratio / harmonic));
-        if (harmonicErrorCents >= 24) continue;
+        if (harmonicErrorCents >= 40) continue;
 
         hasHarmonicParent = true;
         strongestLowerScore = Math.max(strongestLowerScore,lower.score);
-
-        // Sum the expected partial energy from every lower note that can
-        // explain this peak. This prevents a bass note's 6th partial plus a
-        // chord tone's 2nd partial from creating a phantom extra key, while
-        // retaining a real upper note when it adds independent energy.
-        expectedHarmonicAmplitude += lower.amplitude / Math.pow(harmonic,1.34);
+        // Use the strongest plausible parent rather than summing overlapping
+        // partial predictions; summing double-counts the same spectral peak.
+        expectedHarmonicAmplitude = Math.max(
+          expectedHarmonicAmplitude,
+          lower.amplitude / Math.pow(harmonic,1.15)
+        );
       }
 
       const explainedByLowerNote = hasHarmonicParent &&
         strongestLowerScore >= candidate.score * 0.55 &&
-        candidate.amplitude <= expectedHarmonicAmplitude * 1.25;
+        candidate.amplitude <= expectedHarmonicAmplitude * 1.6;
 
       if (!explainedByLowerNote) selected.push(candidate);
+      harmonicParents.push(candidate);
       if (selected.length >= MAX_POLYPHONY) break;
     }
 
@@ -2298,32 +2311,75 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
     oscillator.stop(releaseEnd + 0.025);
   }
 
+  function schedulePlaybackWindow() {
+    playbackScheduleTimer = 0;
+    const audioContext = playbackContext;
+    if (!audioContext || audioContext.state === 'closed' ||
+        !playbackPianoWave || !playbackMasterGain) return;
+
+    if (audioContext.state !== 'running') {
+      playbackScheduleTimer = setTimeout(schedulePlaybackWindow,PLAYBACK_SCHEDULER_INTERVAL_MS);
+      return;
+    }
+
+    const now = audioContext.currentTime;
+    const horizon = now + PLAYBACK_LOOKAHEAD_SECONDS;
+    while (playbackScheduleIndex < playbackNotes.length) {
+      const note = playbackNotes[playbackScheduleIndex];
+      const absoluteStart = playbackStartAt + note.startSeconds;
+      if (absoluteStart > horizon) break;
+      playbackScheduleIndex++;
+
+      const absoluteEnd = playbackStartAt + note.endSeconds;
+      if (absoluteEnd <= now + 0.005) continue;
+      const safeStart = Math.max(absoluteStart,now + 0.01);
+      if (absoluteEnd <= safeStart) continue;
+
+      schedulePianoNote(
+        audioContext,
+        playbackPianoWave,
+        playbackMasterGain,
+        note.midi,
+        safeStart,
+        absoluteEnd
+      );
+    }
+
+    if (playbackScheduleIndex < playbackNotes.length) {
+      playbackScheduleTimer = setTimeout(schedulePlaybackWindow,PLAYBACK_SCHEDULER_INTERVAL_MS);
+    }
+  }
+
   function updatePlaybackProgress() {
     if (!playbackContext) return;
 
     const elapsed = Math.max(0,playbackContext.currentTime - playbackStartAt);
     const progress = playbackDuration > 0 ? Math.min(1,elapsed / playbackDuration) : 1;
-    const activeNow = new Set();
 
-    for (const note of playbackNotes) {
-      if (elapsed >= note.startSeconds && elapsed < note.endSeconds) {
-        activeNow.add(note.midi);
-      }
-    }
+    // Apply only note-on/note-off transitions that became due since the last
+    // frame. This keeps progress rendering O(new events), even for long scores.
+    while (
+      playbackVisualIndex < playbackVisualEvents.length &&
+      playbackVisualEvents[playbackVisualIndex].time <= elapsed
+    ) {
+      const event = playbackVisualEvents[playbackVisualIndex++];
+      const previousCount = playbackActiveCounts.get(event.midi) || 0;
+      const nextCount = previousCount + event.delta;
 
-    for (const midi of playbackActiveMidis) {
-      if (!activeNow.has(midi)) {
-        const key = keyElements.get(midi);
+      if (nextCount <= 0) {
+        playbackActiveCounts.delete(event.midi);
+        playbackActiveMidis.delete(event.midi);
+        const key = keyElements.get(event.midi);
         if (key) key.classList.remove('active');
+      } else {
+        playbackActiveCounts.set(event.midi,nextCount);
+        if (previousCount === 0) {
+          playbackActiveMidis.add(event.midi);
+          const key = keyElements.get(event.midi);
+          if (key) key.classList.add('active');
+        }
       }
     }
-    for (const midi of activeNow) {
-      if (!playbackActiveMidis.has(midi)) {
-        const key = keyElements.get(midi);
-        if (key) key.classList.add('active');
-      }
-    }
-    playbackActiveMidis = activeNow;
 
     $('playbackProgress').style.width = (progress * 100).toFixed(2) + '%';
     $('playbackProgress').parentElement.setAttribute('aria-valuenow',String(Math.round(progress * 100)));
@@ -2339,8 +2395,8 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
   }
 
   function stopPreview(completed = false) {
-    if (playbackTimer) clearTimeout(playbackTimer);
-    playbackTimer = 0;
+    if (playbackScheduleTimer) clearTimeout(playbackScheduleTimer);
+    playbackScheduleTimer = 0;
     if (playbackFrame) cancelAnimationFrame(playbackFrame);
     playbackFrame = 0;
 
@@ -2349,13 +2405,25 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
       if (key) key.classList.remove('active');
     }
     playbackActiveMidis.clear();
+    playbackActiveCounts.clear();
 
     const previousContext = playbackContext;
     playbackContext = null;
     if (previousContext && previousContext.state !== 'closed') {
-      try { previousContext.close().catch(() => {}); } catch (error) { /* Already closed. */ }
+      try {
+        const closePromise = previousContext.close();
+        if (closePromise && typeof closePromise.catch === 'function') closePromise.catch(() => {});
+      } catch (error) {
+        // Ignore close races caused by browser audio interruptions.
+      }
     }
+
     playbackNotes = [];
+    playbackScheduleIndex = 0;
+    playbackPianoWave = null;
+    playbackMasterGain = null;
+    playbackVisualEvents = [];
+    playbackVisualIndex = 0;
     playbackStartAt = 0;
 
     $('previewScore').disabled = false;
@@ -2373,8 +2441,6 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
       return;
     }
 
-    stopPreview(false);
-
     const timeline = buildPitchTimeline();
     if (!timeline.length) {
       editorMessage.textContent = '当前乐曲没有可播放的音符。';
@@ -2386,74 +2452,91 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
       editorMessage.textContent = '当前浏览器不支持音频播放。';
       return;
     }
+
+    stopPreview(false);
+    let audioContext = null;
     try {
-      playbackContext = new AudioContextClass();
-      // Start/resume synchronously inside the click event to satisfy browser autoplay policy.
-      const resumePromise = playbackContext.resume();
-      resumePromise.catch(error => {
-        stopPreview(false);
-        editorMessage.textContent = '播放失败：' + (error.message || '请检查浏览器音频权限');
-      });
-    } catch (error) {
-      stopPreview(false);
-      editorMessage.textContent = '播放初始化失败：' + error.message;
-      return;
-    }
+      audioContext = new AudioContextClass();
+      playbackContext = audioContext;
+      $('previewScore').disabled = true;
 
-    const masterGain = playbackContext.createGain();
-    const compressor = playbackContext.createDynamicsCompressor();
-    masterGain.gain.setValueAtTime(0.78,playbackContext.currentTime);
-    compressor.threshold.setValueAtTime(-15,playbackContext.currentTime);
-    compressor.knee.setValueAtTime(12,playbackContext.currentTime);
-    compressor.ratio.setValueAtTime(4,playbackContext.currentTime);
-    compressor.attack.setValueAtTime(0.004,playbackContext.currentTime);
-    compressor.release.setValueAtTime(0.22,playbackContext.currentTime);
-    masterGain.connect(compressor);
-    compressor.connect(playbackContext.destination);
+      // Invoke resume immediately in the click gesture. Scheduling starts only
+      // after the context is running, and then advances in a bounded look-ahead.
+      const resumePromise = audioContext.state === 'suspended'
+        ? audioContext.resume()
+        : Promise.resolve();
 
-    const pianoWave = createPianoWave(playbackContext);
-    playbackStartAt = playbackContext.currentTime + 0.12;
-    playbackNotes = timeline.map(note => {
-      const startSeconds = scoreBeatToSeconds(note.beat);
-      const endSeconds = scoreBeatToSeconds(note.beat + note.duration);
-      return {
-        midi:note.midi,
-        startSeconds,
-        endSeconds:Math.max(startSeconds + 0.025,endSeconds)
-      };
-    }).sort((a,b) => a.startSeconds-b.startSeconds || a.midi-b.midi);
+      const masterGain = audioContext.createGain();
+      const compressor = audioContext.createDynamicsCompressor();
+      masterGain.gain.setValueAtTime(0.78,audioContext.currentTime);
+      compressor.threshold.setValueAtTime(-15,audioContext.currentTime);
+      compressor.knee.setValueAtTime(12,audioContext.currentTime);
+      compressor.ratio.setValueAtTime(4,audioContext.currentTime);
+      compressor.attack.setValueAtTime(0.004,audioContext.currentTime);
+      compressor.release.setValueAtTime(0.22,audioContext.currentTime);
+      masterGain.connect(compressor);
+      compressor.connect(audioContext.destination);
+      const pianoWave = createPianoWave(audioContext);
 
-    playbackDuration = playbackNotes.reduce((maximum,note) => Math.max(maximum,note.endSeconds),0);
-    if (playbackDuration <= 0) {
-      await stopPreview(false);
-      editorMessage.textContent = '乐曲时长为零，无法播放。';
-      return;
-    }
+      await resumePromise;
+      if (playbackContext !== audioContext || audioContext.state === 'closed') return;
+      if (audioContext.state !== 'running') {
+        throw new Error('浏览器未能启动音频输出，请检查页面声音权限后重试。');
+      }
 
-    for (const note of playbackNotes) {
-      schedulePianoNote(
-        playbackContext,
-        pianoWave,
-        masterGain,
-        note.midi,
-        playbackStartAt + note.startSeconds,
-        playbackStartAt + note.endSeconds
+      playbackMasterGain = masterGain;
+      playbackPianoWave = pianoWave;
+      playbackStartAt = audioContext.currentTime + 0.12;
+      playbackNotes = timeline.map(note => {
+        const startSeconds = scoreBeatToSeconds(note.beat);
+        const endSeconds = scoreBeatToSeconds(note.beat + note.duration);
+        return {
+          midi:note.midi,
+          startSeconds,
+          endSeconds:Math.max(startSeconds + 0.025,endSeconds)
+        };
+      }).sort((a,b) => a.startSeconds-b.startSeconds || a.midi-b.midi);
+
+      const scoreEndBeat = score.events.reduce((maximum,event) =>
+        Math.max(maximum,event.beat + event.duration),0);
+      playbackDuration = Math.max(
+        playbackNotes.reduce((maximum,note) => Math.max(maximum,note.endSeconds),0),
+        scoreBeatToSeconds(scoreEndBeat)
       );
+      if (!Number.isFinite(playbackDuration) || playbackDuration <= 0) {
+        throw new Error('乐曲时长无效，无法播放。');
+      }
+
+      playbackVisualEvents = [];
+      for (const note of playbackNotes) {
+        playbackVisualEvents.push({time:note.startSeconds,midi:note.midi,delta:1});
+        playbackVisualEvents.push({time:note.endSeconds,midi:note.midi,delta:-1});
+      }
+      playbackVisualEvents.sort((a,b) => a.time-b.time || a.delta-b.delta);
+      playbackVisualIndex = 0;
+      playbackScheduleIndex = 0;
+      playbackActiveCounts.clear();
+
+      $('stopPreview').disabled = false;
+      $('playbackState').textContent = '正在准备：' + score.title;
+      $('playbackProgress').style.width = '0%';
+      $('playbackProgress').parentElement.setAttribute('aria-valuenow','0');
+      $('playbackTime').textContent = '00:00 / ' + formatPlaybackTime(playbackDuration);
+
+      schedulePlaybackWindow();
+      playbackFrame = requestAnimationFrame(updatePlaybackProgress);
+      editorMessage.textContent = '正在播放《' + score.title + '》；长乐曲采用连续分段调度。';
+    } catch (error) {
+      if (playbackContext === audioContext) {
+        stopPreview(false);
+        editorMessage.textContent = '播放失败：' + (error && error.message ? error.message : '音频初始化失败，请重试。');
+      }
     }
-
-    $('previewScore').disabled = true;
-    $('stopPreview').disabled = false;
-    $('playbackState').textContent = '准备播放：' + score.title;
-    $('playbackProgress').style.width = '0%';
-    $('playbackProgress').parentElement.setAttribute('aria-valuenow','0');
-    $('playbackTime').textContent = '00:00 / ' + formatPlaybackTime(playbackDuration);
-    editorMessage.textContent = '正在播放乐曲（钢琴音色，已应用速度变化、反复、延长记号和延音线）。';
-
-    playbackFrame = requestAnimationFrame(updatePlaybackProgress);
-    playbackTimer = setTimeout(() => stopPreview(true),playbackDuration * 1000 + 500);
   }
+
   function switchMode(nextMode) {
     if (nextMode === mode) return;
+    if (mode === 'compose' && nextMode !== 'compose' && playbackContext) stopPreview(false);
     if (challengeRunning) stopChallenge('挑战已结束。');
 
     mode = nextMode;
