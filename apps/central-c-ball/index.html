@@ -292,7 +292,7 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
   const MIN_MIDI = 21;
   const MAX_MIDI = 108;
   const FFT_SIZE = 32768;
-  const HIT_TOLERANCE_CENTS = 55;
+  const HIT_TOLERANCE_CENTS = 45;
   const CORE_HARMONIC_THRESHOLD = 0.38;
   const ACTIVATE_HITS = 2;
   const RELEASE_MISSES = 5;
@@ -540,6 +540,66 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
     return maxMagnitude;
   }
 
+  // Lightweight YIN cumulative-mean normalized difference: used only to
+  // refine an unambiguous single pitch, never to decide polyphonic chords.
+  // See de Cheveigne & Kawahara (2002), also used by librosa.yin.
+  function estimateYinPitch(sampleRate) {
+    if (!timeData || timeData.length < 8192) return null;
+    const stride = 4;
+    const start = timeData.length - 8192;
+    const reducedRate = sampleRate / stride;
+    const frameLength = 8192 / stride;
+    const maxLag = Math.min(
+      Math.ceil(reducedRate / 27.5),
+      frameLength - 1024 - 1
+    );
+    const minLag = Math.max(2,Math.floor(reducedRate / 1800));
+    const differences = new Float64Array(maxLag + 1);
+    const normalized = new Float64Array(maxLag + 1);
+    let runningTotal = 0;
+
+    for (let lag = 1; lag <= maxLag; lag++) {
+      let difference = 0;
+      for (let index = 0; index < 1024; index++) {
+        const delta = timeData[start + stride * index] -
+          timeData[start + stride * (index + lag)];
+        difference += delta * delta;
+      }
+      differences[lag] = difference;
+      runningTotal += difference;
+      normalized[lag] = runningTotal > 1e-15
+        ? lag * difference / runningTotal
+        : 1;
+    }
+
+    let chosenLag = -1;
+    let lowest = Infinity;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      if (normalized[lag] < 0.18) {
+        while (lag < maxLag && normalized[lag + 1] < normalized[lag]) lag++;
+        chosenLag = lag;
+        break;
+      }
+      if (normalized[lag] < lowest) {
+        lowest = normalized[lag];
+        chosenLag = lag;
+      }
+    }
+    if (chosenLag < 2 || normalized[chosenLag] > 0.23) return null;
+
+    const left = normalized[chosenLag - 1];
+    const middle = normalized[chosenLag];
+    const right = normalized[Math.min(maxLag,chosenLag + 1)];
+    const curvature = left - 2 * middle + right;
+    const shift = Math.abs(curvature) > 1e-10
+      ? Math.max(-0.5,Math.min(0.5,0.5 * (left - right) / curvature))
+      : 0;
+    const frequency = reducedRate / (chosenLag + shift);
+    return Number.isFinite(frequency)
+      ? {frequency,clarity:Math.max(0,Math.min(1,1 - middle))}
+      : null;
+  }
+
   function detectPolyphonicNotes(sampleRate, maxMagnitude) {
     if (maxMagnitude < 1e-8) return [];
     const binHz = sampleRate / FFT_SIZE;
@@ -551,8 +611,14 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
 
       let peak = 0;
       let peakIndex = center;
-      for (let offset = -1; offset <= 1; offset++) {
+      // Search a *cents-based* range, not a fixed one-bin neighborhood.
+      // A note that is 20 cents flat moves several FFT bins at A4 and above.
+      const searchRadius = Math.max(1,Math.min(80,Math.ceil(
+        frequency * (Math.pow(2,HIT_TOLERANCE_CENTS / 1200) - 1) / binHz
+      )));
+      for (let offset = -searchRadius; offset <= searchRadius; offset++) {
         const index = center + offset;
+        if (index < 2 || index >= magnitudeData.length - 2) continue;
         const value = magnitudeData[index];
         if (value > peak) {
           peak = value;
@@ -594,7 +660,7 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
       const contrastDb = 20 * Math.log10(ratio);
       const contrast = Math.max(0,Math.min(1,(contrastDb - 3.5) / 12));
       const amplitudeGate = Math.max(0,Math.min(1,relativeLevel / 0.0012));
-      return {value:contrast * amplitudeGate,peak};
+      return {value:contrast * amplitudeGate,peak,frequency:estimatedFrequency};
     }
 
     const candidates = [];
@@ -605,12 +671,16 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
       let weightedScore = 0;
       let totalWeight = 0;
       let fundamentalAmplitude = 0;
+      let rootFrequency = 0;
 
       for (let harmonic = 1; harmonic <= HARMONIC_WEIGHTS.length; harmonic++) {
         const harmonicHz = fundamentalHz * harmonic;
         if (harmonicHz >= nyquist - binHz) break;
         const evidence = evidenceAt(harmonicHz);
-        if (harmonic === 1) fundamentalAmplitude = evidence.peak;
+        if (harmonic === 1) {
+          fundamentalAmplitude = evidence.peak;
+          rootFrequency = evidence.frequency || 0;
+        }
         harmonicEvidence.push(evidence.value);
         const weight = HARMONIC_WEIGHTS[harmonic - 1];
         weightedScore += evidence.value * weight;
@@ -628,10 +698,11 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
         ? coreStrongCount >= 1 && supportCount >= 2
         : supportCount >= Math.min(2,harmonicEvidence.length);
 
-      if (fundamentalEvidence > 0.12 && fundamentalAmplitude / maxMagnitude > 0.015 && enoughHarmonics && score > 0.10) {
+      if (fundamentalEvidence > 0.12 && fundamentalAmplitude / maxMagnitude > 0.008 && enoughHarmonics && score > 0.10) {
         candidates.push({
           midi,
-          frequency:fundamentalHz,
+          frequency:rootFrequency || fundamentalHz,
+          nominalFrequency:fundamentalHz,
           score,
           fundamentalEvidence,
           amplitude:fundamentalAmplitude
@@ -653,7 +724,7 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
       let hasHarmonicParent = false;
 
       for (const lower of selected) {
-        const ratio = candidate.frequency / lower.frequency;
+        const ratio = candidate.nominalFrequency / lower.nominalFrequency;
         const harmonic = Math.round(ratio);
         if (harmonic < 2 || harmonic > 16) continue;
 
@@ -667,7 +738,7 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
         // explain this peak. This prevents a bass note's 6th partial plus a
         // chord tone's 2nd partial from creating a phantom extra key, while
         // retaining a real upper note when it adds independent energy.
-        expectedHarmonicAmplitude += lower.amplitude / Math.pow(harmonic,1.25);
+        expectedHarmonicAmplitude += lower.amplitude / Math.pow(harmonic,1.34);
       }
 
       const explainedByLowerNote = hasHarmonicParent &&
@@ -678,6 +749,18 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
       if (selected.length >= MAX_POLYPHONY) break;
     }
 
+    if (selected.length === 1 && timeData) {
+      const periodic = estimateYinPitch(sampleRate);
+      if (periodic && periodic.clarity > 0.80) {
+        const onlyNote = selected[0];
+        const cents = Math.abs(1200 * Math.log2(
+          periodic.frequency / onlyNote.nominalFrequency
+        ));
+        if (cents < HIT_TOLERANCE_CENTS) {
+          onlyNote.frequency = periodic.frequency;
+        }
+      }
+    }
     return selected;
   }
   function updateNoteTracking(detectedNotes) {
