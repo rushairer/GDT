@@ -364,7 +364,7 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
   let playbackStartAt = 0;
   let playbackDuration = 0;
   let playbackNotes = [];
-  let playbackPianoWave = null;
+  let playbackPianoWaves = null;
   let playbackMasterGain = null;
   let playbackVisualEvents = [];
   let playbackVisualIndex = 0;
@@ -2260,41 +2260,64 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
     return String(minutes).padStart(2,'0') + ':' + String(remainder).padStart(2,'0');
   }
 
-  function createPianoWave(audioContext) {
-    const partialCount = 18;
-    const real = new Float32Array(partialCount + 1);
-    const imag = new Float32Array(partialCount + 1);
-
-    for (let harmonic = 1; harmonic <= partialCount; harmonic++) {
-      const decay = 1 / Math.pow(harmonic,1.18);
-      const brightness = harmonic % 2 === 0 ? 0.78 : 1;
-      imag[harmonic] = decay * brightness;
-      real[harmonic] = decay * (harmonic % 3 === 0 ? 0.075 : -0.018);
-    }
-
-    return audioContext.createPeriodicWave(real,imag,{disableNormalization:false});
+  // Fourier partials extracted from the user-provided piano recording
+  // "金池金条变奏曲（新）.wav". Each profile is a different register zone.
+  const PIANO_SOURCE_PROFILES = [{"midi":38,"real":[-0.999604,-0.353239,-0.135289,2.056128,0.174993,-0.225834,0.187423,0.255669,0.024786,-0.111979,-0.518137,0.434123,0.114315,0.161309,-0.078755,-0.077706],"imag":[0.028144,-0.263062,0.242695,0.901716,-0.065835,0.233338,-0.329641,0.538418,-0.089305,0.168147,-0.078861,-0.648634,0.036693,0.08521,-0.310528,-0.324667]},{"midi":40,"real":[-0.601421,-1.999182,0.323909,-2.125342,-0.382118,-0.240107,0.267184,0.36602,0.149536,0.415081,0.210506,0.10784,-0.007559,-0.367229,-0.001009,-0.001304],"imag":[-0.798932,-0.122629,-0.360352,0.842313,0.268762,-1.677339,0.355931,0.762418,0.00833,0.232237,-0.371081,-0.060472,-0.167664,-0.135001,-0.070926,-0.016224]},{"midi":45,"real":[-0.017298,0.417657,0.085637,-0.092462,-0.009058,0.058276,-0.022459,-0.037175,-0.021351,-0.032423,-0.011332,-0.026306,0.003572,-0.012586,0.011246,-0.01925],"imag":[0.99985,0.108872,-0.089725,-0.21892,0.021231,-0.002614,-0.003318,0.013686,0.018408,-0.027355,-0.023953,-0.031544,-0.011769,0.008046,0.003056,-0.006556]},{"midi":51,"real":[0.641663,0.866982,0.311111,-0.530238,-0.032393,0.214875,0.046254,-0.073299,-0.119828,-0.086238,-0.002691,0.013153,-0.002151,-0.008381,0.000964,0.000403],"imag":[-0.766987,0.637221,-0.12174,-0.436509,-0.080037,0.126253,0.15645,0.067662,0.261998,0.103813,0.007182,0.011728,0.00415,0.010345,0.000329,0.001713]},{"midi":53,"real":[0.751636,-0.213639,0.439215,0.171256,-0.070956,0.191237,0.500232,0.001849,0.334578,0.036238,-0.001897,-0.000884,-0.00016,-0.000038,0.00006,0.000058],"imag":[0.659578,1.838929,-0.086314,-0.707055,0.106405,0.350823,-0.383433,-0.01092,0.157813,-0.029336,-0.002258,0.000217,0.000545,0.000181,0.000025,-0.000057]},{"midi":60,"real":[-0.102496,0.706797,-0.043704,-0.328151,0.407241,0.052415,0.002523,0.000269,0.000129,0.000013,0.000008,0.000022,-0.000037,-0.000005,0.000012,0.000008],"imag":[-0.994733,-0.609498,-0.116527,0.290279,0.155637,-0.024003,-0.007126,0.00334,0.000395,-0.000156,0.000002,-0.000032,-0.00001,0.000027,-0.000021,0.000011]},{"midi":62,"real":[0.02336,0.685332,-0.026465,0.063138,0.054098,0.011466,0.001276,0.000215,0.000014,0.000018,0.000012,-0.000047,-0.000008,-0.000004,-0.000004,-0.000002],"imag":[-0.999727,-0.046024,0.093216,-0.045991,0.021022,-0.000496,-0.0031,0.000139,0.000015,0.000005,0,0.000003,0.000015,0.000035,-0.000008,-0.000014]},{"midi":65,"real":[0.25108,-0.106683,0.022468,-0.00445,0.010815,-0.081558,0.003722,-0.024019,0.004646,-0.002438,0.000249,0.003703,-0.028286,-0.00907,0.004181,-0.000251],"imag":[0.967966,-0.116989,-0.076404,0.01783,-0.058875,-0.07198,-0.013072,-0.012562,-0.007495,-0.000031,-0.008857,-0.003242,-0.013451,-0.000976,0.00195,0.000699]},{"midi":69,"real":[-0.939888,0.090926,-0.074788,-0.004937,0.013062,0.000228,-0.000079,-0.000006,-0.000023,-0.000006,0.000002,-0.000002,0.000004,0.000002,0,0],"imag":[-0.341483,0.159528,0.062974,0.209516,0.020159,-0.000952,-0.00003,-0.000001,0,0.000013,0.000003,-0.000003,0.000007,-0.000001,0.000009,0.000005]},{"midi":74,"real":[0.135783,0.050232,-0.017081,-0.000735,0.00004,-0.000006,-0.000002,0.000002,0,-0.000001,0,-0.000001,0,0,0,0],"imag":[0.990739,-0.014314,-0.039818,0.000161,-0.000021,0.000003,0,0.000001,0,0,0,-0.000001,-0.000001,0,0.000003,0]},{"midi":81,"real":[-0.527307,-0.582474,0.003181,-0.000615,0.000023,0,0.000013,-0.000016,-0.000041,-0.000013,-0.00001,0.000018,0.000005,0,0,0],"imag":[-0.849675,-0.132314,0.072647,0.002389,-0.000007,0.000092,0.000006,0.000014,0.00001,-0.000031,-0.000016,0.00001,0,0,0,0]},{"midi":90,"real":[0.625491,-0.606493,0.802627,0.1501,-0.215803,-0.180603,0.21038,0,0,0,0,0,0,0,0,0],"imag":[0.780231,0.272014,-0.004214,-0.112765,0.188482,0.178043,0.17163,0,0,0,0,0,0,0,0,0]}];
+  
+  function createPianoWaveBank(audioContext) {
+    return PIANO_SOURCE_PROFILES.map(profile => {
+      const real = new Float32Array(profile.real.length + 1);
+      const imag = new Float32Array(profile.imag.length + 1);
+      for (let index = 0; index < profile.real.length; index++) {
+        real[index + 1] = profile.real[index];
+        imag[index + 1] = profile.imag[index];
+      }
+      return {
+        midi:profile.midi,
+        wave:audioContext.createPeriodicWave(real,imag,{disableNormalization:false})
+      };
+    });
   }
 
-  function schedulePianoNote(audioContext, pianoWave, masterGain, midi, startAt, endAt) {
+  function nearestPianoWave(waveBank,midi) {
+    let nearest = waveBank[0];
+    let distance = Math.abs(midi - nearest.midi);
+    for (let index = 1; index < waveBank.length; index++) {
+      const candidateDistance = Math.abs(midi - waveBank[index].midi);
+      if (candidateDistance < distance) {
+        nearest = waveBank[index];
+        distance = candidateDistance;
+      }
+    }
+    return nearest.wave;
+  }
+
+  function schedulePianoNote(audioContext, pianoWaveBank, masterGain, midi, startAt, endAt) {
     const duration = Math.max(0.025,endAt - startAt);
     const frequency = midiToFrequency(midi);
     const oscillator = audioContext.createOscillator();
     const filter = audioContext.createBiquadFilter();
     const envelope = audioContext.createGain();
 
-    oscillator.setPeriodicWave(pianoWave);
+    oscillator.setPeriodicWave(nearestPianoWave(pianoWaveBank,midi));
     oscillator.frequency.setValueAtTime(frequency,startAt);
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(Math.min(15000,Math.max(2400,frequency * 12)),startAt);
-    filter.Q.setValueAtTime(0.55,startAt);
+    filter.frequency.setValueAtTime(Math.min(18000,Math.max(5200,frequency * 16)),startAt);
+    filter.Q.setValueAtTime(0.42,startAt);
 
-    const peak = 0.13;
-    const attack = Math.min(0.012,duration * 0.22);
-    const releaseStart = Math.max(startAt + attack + 0.002,endAt - Math.min(0.025,duration * 0.12));
-    const decayEnd = Math.min(releaseStart,startAt + Math.max(attack + 0.008,Math.min(0.22,duration * 0.32)));
-    const sustain = Math.max(0.0001,peak * 0.24);
-    const releaseEnd = endAt + Math.min(0.16,Math.max(0.045,duration * 0.12));
+    // The source recording has a softer attack and a longer natural decay
+    // than the previous generic oscillator patch.
+    const peak = 0.15;
+    const attack = Math.min(0.009,duration * 0.18);
+    const releaseDuration = Math.min(0.18,Math.max(0.05,duration * 0.14));
+    const releaseStart = Math.max(startAt + attack + 0.003,endAt - releaseDuration);
+    const decayEnd = Math.min(
+      releaseStart,
+      startAt + Math.max(attack + 0.018,Math.min(0.46,duration * 0.55))
+    );
+    const sustain = Math.max(0.0001,peak * 0.14);
+    const releaseEnd = endAt + Math.min(0.18,Math.max(0.05,duration * 0.14));
 
     envelope.gain.setValueAtTime(0.0001,startAt);
     envelope.gain.linearRampToValueAtTime(peak,startAt + attack);
@@ -2315,7 +2338,7 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
     playbackScheduleTimer = 0;
     const audioContext = playbackContext;
     if (!audioContext || audioContext.state === 'closed' ||
-        !playbackPianoWave || !playbackMasterGain) return;
+        !playbackPianoWaves || !playbackMasterGain) return;
 
     if (audioContext.state !== 'running') {
       playbackScheduleTimer = setTimeout(schedulePlaybackWindow,PLAYBACK_SCHEDULER_INTERVAL_MS);
@@ -2337,7 +2360,7 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
 
       schedulePianoNote(
         audioContext,
-        playbackPianoWave,
+        playbackPianoWaves,
         playbackMasterGain,
         note.midi,
         safeStart,
@@ -2420,7 +2443,7 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
 
     playbackNotes = [];
     playbackScheduleIndex = 0;
-    playbackPianoWave = null;
+    playbackPianoWaves = null;
     playbackMasterGain = null;
     playbackVisualEvents = [];
     playbackVisualIndex = 0;
@@ -2476,7 +2499,7 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
       compressor.release.setValueAtTime(0.22,audioContext.currentTime);
       masterGain.connect(compressor);
       compressor.connect(audioContext.destination);
-      const pianoWave = createPianoWave(audioContext);
+      const pianoWaveBank = createPianoWaveBank(audioContext);
 
       await resumePromise;
       if (playbackContext !== audioContext || audioContext.state === 'closed') return;
@@ -2485,7 +2508,7 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
       }
 
       playbackMasterGain = masterGain;
-      playbackPianoWave = pianoWave;
+      playbackPianoWaves = pianoWaveBank;
       playbackStartAt = audioContext.currentTime + 0.12;
       playbackNotes = timeline.map(note => {
         const startSeconds = scoreBeatToSeconds(note.beat);
@@ -2525,7 +2548,7 @@ button:active{transform:scale(.97)}button:disabled{opacity:.38;cursor:not-allowe
 
       schedulePlaybackWindow();
       playbackFrame = requestAnimationFrame(updatePlaybackProgress);
-      editorMessage.textContent = '正在播放《' + score.title + '》；长乐曲采用连续分段调度。';
+      editorMessage.textContent = '正在播放《' + score.title + '》；音色取自上传钢琴录音，长乐曲采用连续分段调度。';
     } catch (error) {
       if (playbackContext === audioContext) {
         stopPreview(false);
