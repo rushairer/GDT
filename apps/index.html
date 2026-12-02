@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#09111f">
+<meta name="description" content="GDT Apps Hub：GDT 互动实验室中的独立网页应用。">
+<title>Apps Hub · GDT 互动实验室</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;background:#09111f;color:#eaf2ff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse 75% 50% at 50% 0%,#19335e85,transparent 75%),#09111f}
+a{color:inherit}
+.wrap{max-width:1040px;margin:auto;padding:42px 22px 72px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-weight:850;font-size:18px;letter-spacing:.08em}.brand span{color:#8ecbff}
+.top a{color:#aab8d0;text-decoration:none;border:1px solid #ffffff20;border-radius:99px;padding:9px 14px;font-size:12px}
+.hero{padding:74px 0 38px}
+.eyebrow{color:#8baad4;font-size:11px;font-weight:750;letter-spacing:.24em}
+h1{font-size:clamp(34px,6vw,56px);line-height:1.12;letter-spacing:-.045em;margin:14px 0}
+.lead{color:#9cacca;line-height:1.85;max-width:650px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:22px}
+.card{display:flex;flex-direction:column;min-height:250px;padding:22px;border:1px solid #ffffff20;border-radius:20px;background:linear-gradient(145deg,#162642cc,#111d31cc);text-decoration:none;transition:transform .18s ease,border-color .18s ease}
+.card:hover{transform:translateY(-3px);border-color:#79b9ff88}
+.icon{width:48px;height:48px;display:grid;place-items:center;border-radius:14px;background:#79b9ff18;color:#9ed4ff;font-size:25px}
+.tag{color:#8ebce9;font-size:11px;font-weight:750;letter-spacing:.08em;margin-top:19px}
+h2{font-size:21px;margin:8px 0}
+.desc{color:#95a7c2;font-size:13px;line-height:1.8;margin:0}
+.open{margin-top:auto;padding-top:22px;color:#a7d7ff;font-size:12px;font-weight:750}
+footer{border-top:1px solid #ffffff15;margin-top:54px;padding-top:18px;color:#71839f;font-size:11px}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="top">
+<div class="brand">GDT<span> / APPS</span></div>
+<a href="../">返回 GDT 实验室 ↗</a>
+</header>
+<section class="hero">
+<div class="eyebrow">GDT · APPLICATION HUB</div>
+<h1>独立应用，<br>统一入口。</h1>
+<p class="lead">这里收录 GDT 互动实验室的独立网页应用。每个应用拥有自己的目录、资源和运行逻辑，通过同一个入口访问。</p>
+</section>
+<section class="grid" aria-label="已发布应用">
+<a class="card" href="./central-c-ball/">
+<div class="icon" aria-hidden="true">♫</div>
+<div class="tag">MUSIC · RECOGNITION · SCORE</div>
+<h2>88 键钢琴 · 乐谱与演奏挑战</h2>
+<p class="desc">导入 MuseScore 乐谱、在线编曲、实时音高识别与演奏挑战。</p>
+<span class="open">打开应用 ↗</span>
+</a>
+<a class="card" href="./secret-message/">
+<div class="icon" aria-hidden="true">⌘</div>
+<div class="tag">CIPHER · ENCRYPTION · DECRYPTION</div>
+<h2>炫夜密信</h2>
+<p class="desc">自创 A、B、C 三种密码算法，支持拼音编码、数字变换和随机字符位置混排。</p>
+<span class="open">打开应用 ↗</span>
+</a>
+</section>
+<footer>GDT Apps Hub · 独立开发 · 统一托管</footer>
+</main>
+</body>
+</html>
