@@ -6,6 +6,8 @@
 
 - 项目首页：<https://rushairer.github.io/GDT/>
 - [88 键钢琴 · 乐谱与演奏挑战](https://rushairer.github.io/GDT/apps/central-c-ball/)
+- [炫夜密信](https://rushairer.github.io/GDT/apps/secret-message/)
+- [Apps Hub 统一入口](https://rushairer.github.io/GDT/apps/)
 
 ## 88 键钢琴 · 乐谱与演奏挑战
 
@@ -73,7 +75,9 @@ python3 -m http.server 8000
 /
 ├── index.html
 ├── apps/
-│   └── central-c-ball/
+│   ├── index.html
+│   ├── central-c-ball/
+│   └── secret-message/
 │       └── index.html
 ├── .github/
 │   └── workflows/
