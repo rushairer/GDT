@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101a22">
+<meta name="description" content="灿刺饭店 V15.11 网页测试版。首充礼包与会员免费开通，不接入真实支付。">
+<title>灿刺饭店 · V15.11 网页测试版</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#101a22;color:#f4ead8}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse 75% 45% at 50% -10%,#6d4a2c55,transparent 72%),#101a22}
+.wrap{width:min(1120px,100% - 32px);margin:auto;padding:28px 0 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:.06em;font-size:20px}.brand small{display:block;color:#a9b0ad;font-size:10px;letter-spacing:.2em;margin-top:5px}.tag{border:1px solid #d6b77a66;color:#f0d69f;background:#9a71301c;border-radius:99px;padding:8px 12px;font-size:12px;font-weight:800}
+.hero{padding:32px 0 20px}.eyebrow{color:#d5ad6a;font-size:11px;font-weight:800;letter-spacing:.2em}h1{font-size:clamp(28px,5vw,44px);line-height:1.12;margin:10px 0 12px;letter-spacing:-.03em}.lead{color:#b6c0bb;line-height:1.8;font-size:14px;max-width:760px;margin:0}
+.notice{margin:20px 0;padding:14px 16px;border:1px solid #d4ad6955;border-radius:14px;background:linear-gradient(120deg,#6b4a242e,#1d302a99);color:#f5e7c9;line-height:1.8;font-size:13px}.notice strong{color:#ffdf9c}.notice .sub{color:#b9c5bd;font-size:12px}
+.panel{border:1px solid #ffffff20;border-radius:18px;background:linear-gradient(145deg,#1a2b32,#162127);padding:18px;box-shadow:0 18px 55px #0005}.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.filebox{display:flex;align-items:center;gap:10px;flex:1;min-width:260px}.filebox input{width:100%;max-width:420px;color:#c8d0cb;font-size:12px}.btn{border:1px solid #d8b77977;background:#80602d;color:#fff4dd;border-radius:10px;padding:10px 14px;font-weight:800;font-size:12px;cursor:pointer}.btn:hover{filter:brightness(1.12)}.btn.secondary{background:#293c3e;border-color:#ffffff25;color:#dce7df}.btn:disabled{opacity:.45;cursor:not-allowed}
+#status{font-size:12px;color:#b8c5be;margin:6px 0 12px;min-height:18px}.stage-wrap{width:100%;display:grid;place-items:center;min-height:300px;padding:14px;border-radius:14px;background:radial-gradient(ellipse at center,#2a3a3b,#10191d 78%);border:1px solid #ffffff16;overflow:hidden}#stage{width:min(100%,800px);aspect-ratio:4/3;min-height:240px;display:grid;place-items:center}#stage canvas{display:block;max-width:100%;max-height:100%}.stage-help{text-align:center;color:#83928d;font-size:11px;line-height:1.8;margin-top:12px}
+.bottom{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:18px}.tip{border:1px solid #ffffff16;border-radius:14px;background:#18252b;padding:14px}.tip b{display:block;color:#f0d39b;font-size:12px;margin-bottom:6px}.tip p{margin:0;color:#aebbb4;font-size:12px;line-height:1.8}footer{color:#72827d;font-size:11px;text-align:center;margin-top:26px;line-height:1.8}
+@media(max-width:620px){.wrap{width:calc(100% - 20px);padding-top:18px}.panel{padding:12px}.toolbar{align-items:stretch}.filebox{min-width:100%}.stage-wrap{padding:4px;min-height:220px}#stage{min-height:200px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@turbowarp/packager@3.13.0/dist/scaffolding/scaffolding-full.js"></script>
+</head>
+<body>
+<main class="wrap">
+  <header class="top"><div class="brand">灿刺饭店<small>CANCI RESTAURANT · WEB TEST</small></div><div class="tag">V15.11 · 网页测试版</div></header>
+  <section class="hero"><div class="eyebrow">GDT APPS HUB · GAME TEST</div><h1>饭店经营，开始测试。</h1><p class="lead">这是基于 V15.11 原始 Mind+ / Scratch 工程的浏览器运行页。页面通过 TurboWarp 播放器运行原工程，不是重新绘制的模拟界面。</p></section>
+  <div class="notice"><strong>免费测试模式：</strong>首充礼包免费领取，会员免费开通，不扣真实款项、不连接支付接口。<div class="sub">首充仍赠送 100 钻石和 5 道特殊秘方；钻石秘方仍消耗游戏内钻石（每道 20 钻石），不涉及真实充值。</div></div>
+  <section class="panel">
+    <div class="toolbar"><div class="filebox"><input id="projectFile" type="file" accept=".sb3,application/zip" aria-label="选择灿刺饭店 SB3 工程"></div><button class="btn" id="loadBtn" disabled>加载游戏</button></div>
+    <div id="status">请选择下载的「CanciRestaurant_V15_11_Web_Test_Free.sb3」。如果将网页和工程放在同一目录并通过本地服务器打开，也会尝试自动加载。</div>
+    <div class="stage-wrap" id="stageWrap"><div id="stage"></div></div>
+    <div class="bottom"><button class="btn secondary" id="greenBtn" disabled>重新开始</button><button class="btn secondary" id="fullscreenBtn" disabled>全屏</button><button class="btn secondary" id="saveBtn" disabled>导出当前进度</button><button class="btn secondary" id="resetBtn" disabled>清空网页测试存档</button></div>
+    <div class="stage-help">游戏舞台保持原工程 480 × 360 比例。网页测试存档自动保存在当前浏览器；更换浏览器或设备不会同步。</div>
+  </section>
+  <section class="tips">
+    <div class="tip"><b>01 · 加载原工程</b><p>下载本页提供的 V15.11 免费测试 SB3，选择文件后即可运行原游戏场景、角色、按钮和积木逻辑。</p></div>
+    <div class="tip"><b>02 · 免费测试</b><p>首充礼包和会员开通均为免费测试流程。游戏内金币、钻石、员工工资等经营数值仍按原规则运行。</p></div>
+    <div class="tip"><b>03 · 存档保护</b><p>网页首次载入会在内存中清空导入工程的旧玩家数据，并创建独立的「网页测试玩家」账号，不会改写你电脑里的原始 SB3 文件。</p></div>
+  </section>
+  <footer>灿刺饭店 V15.11 网页测试版 · 非正式发行版本 · Steam 实机兼容性仍需单独测试<br>播放器运行时由 TurboWarp Scaffolding 提供，首次使用需要联网加载播放器脚本。</footer>
+</main>
+<script>
+(() => {
+  'use strict';
+  const RESET_LISTS = ["账号","账号ID","账号金币","存档食材库存","存档配方掌握","存档黑暗料理次数","存档制作次数","存档拿手快捷槽","存档饭店等级","V15.10存档会员","V15.10存档首充","V15.10存档钻石","V15.10存档药瓶","食材库存","我的库存","配方掌握","配方制作次数","已解锁菜谱","尚未解锁秘方","拿手快捷槽","可选拿手菜","拿手快捷售价","拿手快捷增益说明","订单归属","订单桌号","订单菜谱","订单状态","订单剩余秒","订单售价","订单制作员","订单配送员","订单等待秒","订单客人","订单满意度","订单制作速度","订单分店","订单顾客类型","订单小费","订单限时","订单评分","当前订单信息","餐厅账号","餐厅营业存档","餐厅累计收入存档","V13顾客可点菜","V13订单缺料食材","V13订单备料","员工归属","员工姓名","员工职业","员工品质","员工效率","员工任务","员工状态","员工订单","员工剩余秒","员工私有秘方","员工制作次数","员工分店","员工熟练档案","我的员工","UI员工索引","员工名单显示","员工名册","员工详情","UI活跃员工","安防账号","安防类型","安防血量","安防最大血量","安防时限","安防损失额","安防倒计时","安防累计失窃","安防击退数","安防分店","安防玩家血量","安防已参战","安防玩家X","安防玩家Y","安防敌人X","安防敌人Y","V14保安队伍","保安生命","保安最大生命","保安战斗X","保安战斗Y","保安攻击冷却","分店归属","分店名称","分店区域数","分店营业","分店累计收入","分店声望","分店营业秒","分店当前区域","分店订单数","分店满意累计","经营账号","账号当前分店","账号经营日","账号经营秒","账号赛事冷却","账号铜杯","账号银杯","账号金杯","账号赛事次数","账号赛事上次结果","我的分店","本店餐桌","分店菜品销量","报表归属","报表分店","报表营业日","报表收入","报表食材成本","报表工资","报表其他支出","报表失窃","报表小费","报表比赛收入","报表订单","报表满意","流水归属","流水分店","流水营业日","流水分类","流水金额","V14经营说明","V14赛事说明","V14经营报表","V14参赛拿手菜","V14销量候选","V14赛事配料","V15.11已掌握编号","V15员工熟练键","V13绘制文字","V13绘制横坐标","V13绘制纵坐标"];
+  const PERSIST_LISTS = ["账号","账号ID","账号金币","存档食材库存","存档配方掌握","存档黑暗料理次数","存档制作次数","存档拿手快捷槽","存档饭店等级","V15.10存档会员","V15.10存档首充","V15.10存档钻石","V15.10存档药瓶","订单归属","订单桌号","订单菜谱","订单状态","订单剩余秒","订单售价","订单制作员","订单配送员","订单等待秒","订单客人","订单满意度","订单制作速度","订单分店","订单顾客类型","订单小费","订单限时","订单评分","餐厅账号","餐厅营业存档","餐厅累计收入存档","员工归属","员工姓名","员工职业","员工品质","员工效率","员工任务","员工状态","员工订单","员工剩余秒","员工私有秘方","员工制作次数","员工分店","员工熟练档案","V15员工熟练键","安防账号","安防类型","安防血量","安防最大血量","安防时限","安防损失额","安防倒计时","安防累计失窃","安防击退数","安防分店","安防玩家血量","安防已参战","安防玩家X","安防玩家Y","安防敌人X","安防敌人Y","保安生命","保安最大生命","保安战斗X","保安战斗Y","保安攻击冷却","V14保安队伍","分店归属","分店名称","分店区域数","分店营业","分店累计收入","分店声望","分店营业秒","分店当前区域","分店订单数","分店满意累计","经营账号","账号当前分店","账号经营日","账号经营秒","账号赛事冷却","账号铜杯","账号银杯","账号金杯","账号赛事次数","账号赛事上次结果","我的分店","分店菜品销量","报表归属","报表分店","报表营业日","报表收入","报表食材成本","报表工资","报表其他支出","报表失窃","报表小费","报表比赛收入","报表订单","报表满意","流水归属","流水分店","流水营业日","流水分类","流水金额","V13订单缺料食材","V13订单备料","V14赛事配料"];
+  const RESET_VARIABLES = {"账号ID":"","营业金币":888,"已解锁数量":4,"经营提示":"","经营忙碌":0,"游戏界面":"厨房","交易总额":0,"秘方编号":0,"做饭编号A":"0","做饭编号B":"0","做饭编号C":"0","食材组合码":0,"查到菜谱":0,"库存足够":"0","菜单索引":0,"做饭阶段":"待机","当前账号序号":0,"本次原料成本":0,"黑暗料理正常估价":0,"黑暗料理售价":0,"累计黑暗料理":0,"秘方页码":1,"点按采购编号":"0","已经选择食材数":"0","本次食材":"","小偷活动":"0","小偷防御":"0","小偷损失":"0","小偷倒计时":0,"食材页码":1,"当前店长":"网页测试玩家","存档索引":0,"操作目标序号":0,"操作账号ID":"","操作名称":"网页测试玩家","采购数量":1,"烹饪速度倍率":1,"本次实际售价":"0","本次拿手菜":"0","图鉴显示售价":0,"拿手槽位":"0","拿手候选编号":"0","拿手选择页码":1,"拿手选择页数":1,"快捷菜谱编号":"0","待补货菜谱":"0","待补货账号":"","缺料总价":"0","拿手扫描索引":0,"快捷配方余码":0,"快捷配方有效":"0","快捷补购执行":"0","快捷补购通过":"0","空格补购按键锁":"0","快捷选材隐藏":"0","烹饪食材页码":"0","计价菜谱编号":0,"计价售价":0,"计价速度倍率":"0","计价拿手状态":"0","拿手第一次售价":0,"饭店等级":0,"下一次升级费用":"0","饭店升级提示":"","批量采购模式":0,"饭店计价原值":0,"饭店计价结果":0,"饭店售价加成":0,"计价基础售价":0,"计价拿手加价":0,"计价秘方加价":0,"计价饭店加价":0,"本次售价明细":"","图鉴配料文字":"","拿手增益悬停槽":"0","餐厅营业":"0","餐厅视角":0,"餐厅俯视":"0","餐厅提示":"","订单选择桌号":"0","订单操作行":0,"订单采购折扣":"0","订单补购成功":"0","订单缺料总价":0,"员工操作序号":0,"员工计价菜谱":0,"V13玩家订单行":"0","V13订单初始化完成":0,"V13订单循环":0,"V13订单扫描":0,"V13订单行":0,"V13订单菜谱":0,"V13订单食材":0,"V13订单单价":0,"V13来客计时":"0","V13订单空位":6,"V13餐厅账号行":0,"V13订单制作成功":0,"V13删除账号":0,"V13营业时钟":0,"V13当前订单详情":"","V13订单累计收入":0,"全购数量":"0","全购单套金额":0,"全购总金额":0,"全购索引":0,"全购账号快照":"","全购键6锁":"0","全购键7锁":"0","选中员工":0,"雇佣岗位":1,"雇佣品质":1,"员工招聘职业":1,"员工招聘品质":1,"员工分配任务":"0","员工计价结果":0,"员工计价速度":"0","员工计价拿手":"0","员工计价基础":0,"员工计价初价":0,"员工计价拿手加价":"0","员工计价秘方加价":"0","员工计价饭店加价":0,"员工计价熟练":0,"员工计价已知":"0","员工计价次数位":0,"员工提示":"","员工账户人数":0,"员工循环索引":1,"员工详情索引":1,"员工详情拿手数":"0","员工详情菜谱":0,"员工详情任务文字":"","员工详情首个熟练":"0","员工新序号":0,"员工招聘费用":0,"员工招聘效率":1,"员工随机数":0,"员工新私方":"0","员工新熟练菜":"0","员工新熟练数":"0","员工调度索引":0,"员工搜索桌位":0,"员工订单行":0,"员工目标菜谱":0,"员工检查厨师":0,"员工厨师已分配":"0","员工采购执行序号":0,"员工材料索引":0,"员工材料需要":"0","员工库存足够":"0","员工配料A":0,"员工配料B":0,"员工配料C":0,"员工工作秒":0,"员工删除账号":"","UI员工页签":"0","UI员工页码":0,"UI绘制行":0,"UI绘制桌行":0,"UI员工行":0,"UI视角帧":0,"UI导航按键锁":"0","UI文字索引":0,"UI员工扫描":0,"UI员工角色":"0","V14战斗中":0,"V14威胁类型":0,"V14敌人血量":100,"V14敌人最大血量":100,"V14威胁剩余秒":0,"V14预计损失":0,"V14警报提示":"","V14安防倒计时":0,"V14安防刷新间隔":0,"V14安防账号行":0,"V14安防分店":0,"V14玩家血量":100,"V14玩家最大血量":100,"V14玩家X":-140,"V14玩家Y":0,"V14敌人X":130,"V14敌人Y":0,"V14玩家朝向":90,"V14玩家攻击帧":"0","V14敌人攻击帧":"0","V14玩家攻击冷却":"0","V14敌人攻击冷却":"0","V14战前界面":"厨房","V14已亲自参战":0,"V14安防结果":0,"V14安防实际损失":0,"V14安防重置保安":"0","V14安防扫描":0,"V14保安序位":"0","V14攻击员工":0,"V14移动X":"0","V14移动Y":"0","V14移动长度":0,"V14距离X":0,"V14距离Y":0,"V14距离":0,"V14敌人目标":"0","V14敌人目标X":0,"V14敌人目标Y":0,"V14最近距离":0,"V14安防删除账号":"","V14安防有活保安":"0","V14流水金额":0,"V14流水分类":"","V14安全初始化":0,"V14当前分店":1,"V14当前区域":1,"V14当前店名":"总店","V14当前区域名":"主厅","V14分店选择序号":1,"V14参赛厨师":"0","V14参赛菜谱":"0","V14赛事级别":1,"V14经营账号行":0,"V14管理索引":0,"V14管理目标":1,"V14新店名称":"网页测试分店","V14建店费用":0,"V14扩建目标":1,"V14扩建费用":0,"V14新分店行":1,"V14新桌号":1,"V14选区输入":"1","V14管理输入":0,"V14餐桌扫描":0,"V14菜单扫描":0,"V14迎客扫描":0,"V14迎客空位":0,"V14迎客随机":0,"V14迎客类型":"0","V14时钟桌位":0,"V14时钟桌行":0,"V14结账小费":"0","V14结账星级":0,"V14日报行":0,"V14日报扫描":0,"V14流水绝对值":0,"V14报表索引":0,"V14报表排名":0,"V14最高销量":0,"V14最高菜谱":0,"V14销量位置":0,"V14销售菜谱":0,"V14赛事有效":0,"V14赛事次数":0,"V14赛事水平":1,"V14赛事售价":0,"V14赛事得分":0,"V14赛事费用":0,"V14赛事奖励":0,"V14赛事原价分":0,"V14赛事熟练分":0,"V14赛事水平分":0,"V14赛事配料索引":1,"V14赛事食材":0,"V14赛事库存足够":"0","V14赛事结果":"尚未参赛","V14赛事奖励菜谱":0,"V14赛事随机起点":0,"V14赛事奖励扫描":0,"V14赛事熟练位置":0,"V14员工经验增量":"0","V14本店员工数":0,"V14员工基础效率":1,"V14员工晋级门槛":0,"V14工资扫描":0,"V14工资员工":0,"V14工资金额":0,"V14员工新名":"","V14员工名字有效":0,"V14姓名字位":0,"V14姓名字符":"0","V14员工培训费":0,"V14员工晋升费":0,"V14调派序号":0,"V14调派分店":0,"V14图鉴搜索词":"","V14秘方搜索词":"","V14搜索索引":1,"V14秘方总页数":1302,"V14图鉴匹配数":4,"V14管理页签":1,"V14UI临时":0,"V141调店扫描":0,"V141目标人数":0,"V141薪资扫描":0,"V141待发总额":0,"V141待发人数":0,"V141工资门店":0,"V141本店待发":0,"V141日报扫描":0,"V141日报行":0,"V141应付人数":0,"V15熟练位置":0,"V15熟练键":0,"V15熟练新值":0,"V15熟练扫描":0,"V15筛选行":0,"V15配方行":0,"V15本页序号":1,"V15输入编号":0,"V15确认账号":0,"V15食材定位":0,"V15语言输入":"1","V15语言":1,"V15页跳转":0,"自绘文字分身数":0,"会员资格":0,"首充领取":0,"♦":0,"战斗药瓶":0,"帮助主题":1,"帮助滚动":0,"商城输入":0,"商城循环":0,"同步条目":0,"图鉴缓存有效":0,"库存缓存有效":0,"图鉴重算次数":0,"库存重算次数":0,"图鉴脏标记":1,"库存脏标记":1,"V15.10解锁计数索引":0,"V15.10上次图鉴语言":0,"V15.10上次图鉴搜索":"","V15.10上次库存语言":0,"V15.11特殊筛选":0,"V15.11掌握缓存脏":1,"V15.11掌握扫描":0,"V15.11图鉴缓存行":0,"V15.11菜单缓存行":0,"V15.11拿手缓存脏":1};
+  const SAVE_KEY = 'canci-restaurant-v15.11-web-test-save-v1';
+  const FREE_FIRST = ['测试版免费领取首充礼包，不扣款；输入1确认，其他取消','測試版免費領取首充禮包，不扣款；輸入1確認，其他取消','Test: claim the first-charge gift FREE. Enter 1 to confirm; otherwise cancel.'];
+  const FREE_MEMBER = ['测试版：免费开通会员，不扣款；输入1确认，其他取消','測試版：免費開通會員，不扣款；輸入1確認，其他取消','Test: membership is FREE. Enter 1 to confirm; otherwise cancel.'];
+  const $ = id => document.getElementById(id);
+  let scaffolding = null;
+  let loaded = false;
+  let lastFileBuffer = null;
+  let autoSaveTimer = null;
+
+  function status(message, bad=false) {
+    $('status').textContent = message;
+    $('status').style.color = bad ? '#ff9d8e' : '#b8c5be';
+  }
+  function safeSetList(name, values) {
+    try { scaffolding.setList(name, values); } catch (e) { /* List may be absent in a compatible project. */ }
+  }
+  function safeSetVariable(name, value) {
+    try { scaffolding.setVariable(name, value); } catch (e) { /* Variable may be absent in a compatible project. */ }
+  }
+  function prepareCleanTestAccount() {
+    RESET_LISTS.forEach(name => safeSetList(name, []));
+    for (const [name, value] of Object.entries(RESET_VARIABLES)) safeSetVariable(name, value);
+    safeSetVariable('账号ID', '');
+    safeSetVariable('营业金币', 888);
+    safeSetVariable('当前账号序号', 0);
+    safeSetVariable('当前店长', '网页测试玩家');
+    safeSetVariable('饭店等级', 0);
+    safeSetVariable('累计黑暗料理', 0);
+    safeSetVariable('会员资格', 0);
+    safeSetVariable('首充领取', 0);
+    safeSetVariable('♦', 0);
+    safeSetVariable('战斗药瓶', 0);
+    safeSetVariable('操作名称', '网页测试玩家');
+    safeSetVariable('操作账号ID', '');
+    safeSetVariable('全购账号快照', '');
+    safeSetVariable('V14当前店名', '总店');
+    safeSetVariable('V14新店名称', '网页测试分店');
+    safeSetVariable('V15.11掌握缓存脏', 1);
+    safeSetVariable('V15.11拿手缓存脏', 1);
+  }
+  function restoreSnapshot() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const snapshot = JSON.parse(raw);
+      if (snapshot.version !== 1 || !snapshot.lists) return false;
+      for (const name of PERSIST_LISTS) {
+        if (Array.isArray(snapshot.lists[name])) safeSetList(name, snapshot.lists[name]);
+      }
+      return true;
+    } catch (e) {
+      status('读取本地测试存档失败，将创建新的测试账号。', true);
+      return false;
+    }
+  }
+  function saveSnapshot() {
+    if (!loaded || !scaffolding) return;
+    try {
+      const lists = {};
+      for (const name of PERSIST_LISTS) {
+        try {
+          const values = scaffolding.getList(name);
+          if (Array.isArray(values)) lists[name] = values.slice();
+        } catch (e) { /* Skip absent list. */ }
+      }
+      localStorage.setItem(SAVE_KEY, JSON.stringify({version:1, savedAt:Date.now(), lists}));
+      status('游戏运行中 · 已自动保存到此浏览器');
+    } catch (e) {
+      status('自动保存空间不足，请使用「导出当前进度」保存 SB3 文件。', true);
+    }
+  }
+  async function ensurePlayer() {
+    if (scaffolding) return;
+    if (!window.Scaffolding || !window.Scaffolding.Scaffolding) throw new Error('TurboWarp 播放器加载失败。请检查网络后刷新网页。');
+    scaffolding = new Scaffolding.Scaffolding();
+    scaffolding.width = 480;
+    scaffolding.height = 360;
+    scaffolding.resizeMode = 'preserve-ratio';
+    scaffolding.editableLists = false;
+    scaffolding.setup();
+    scaffolding.setAccentColor('#c99b58');
+    scaffolding.setUsername('网页测试玩家');
+    scaffolding.appendTo($('stage'));
+    try {
+      scaffolding.renderer.setUseHighQualityRender(true);
+      scaffolding.vm.setFramerate(30);
+      scaffolding.vm.setInterpolation(true);
+    } catch (e) { /* Keep player defaults if an optional renderer setting is unavailable. */ }
+  }
+  async function loadProject(buffer, filename) {
+    if (!buffer) return;
+    $('loadBtn').disabled = true;
+    status('正在加载原工程和素材，请稍候……');
+    try {
+      await ensurePlayer();
+      if (loaded) scaffolding.stopAll();
+      await scaffolding.loadProject(new Uint8Array(buffer));
+      // Clear imported private save data only in the in-memory test copy.
+      prepareCleanTestAccount();
+      const restored = restoreSnapshot();
+      // Always override the two payment-related prompts in the web test environment.
+      safeSetList('V15.10文案5', FREE_FIRST);
+      safeSetList('V15.10文案8', FREE_MEMBER);
+      scaffolding.start();
+      loaded = true;
+      lastFileBuffer = buffer;
+      $('greenBtn').disabled = false;
+      $('fullscreenBtn').disabled = false;
+      $('saveBtn').disabled = false;
+      $('resetBtn').disabled = false;
+      $('loadBtn').disabled = false;
+      $('projectFile').title = filename || 'V15.11 web test project';
+      status((restored ? '已恢复本浏览器的测试存档' : '已创建全新的网页测试账号') + ' · 首充与会员免费 · ' + (filename || 'V15.11'));
+      if (autoSaveTimer) clearInterval(autoSaveTimer);
+      autoSaveTimer = setInterval(saveSnapshot, 20000);
+      setTimeout(saveSnapshot, 5000);
+    } catch (e) {
+      $('loadBtn').disabled = false;
+      status('加载失败：' + (e && e.message ? e.message : String(e)), true);
+      console.error(e);
+    }
+  }
+
+  $('projectFile').addEventListener('change', async event => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    $('loadBtn').disabled = false;
+    status('已选择 ' + file.name + '，点击「加载游戏」。');
+    $('loadBtn').onclick = async () => loadProject(await file.arrayBuffer(), file.name);
+  });
+  $('greenBtn').addEventListener('click', () => { if (loaded) { scaffolding.greenFlag(); status('已重新开始当前测试存档。'); } });
+  $('fullscreenBtn').addEventListener('click', async () => { try { await $('stageWrap').requestFullscreen(); } catch (e) { status('当前浏览器不支持全屏。', true); } });
+  $('saveBtn').addEventListener('click', async () => {
+    if (!loaded) return;
+    try {
+      saveSnapshot();
+      const blob = await scaffolding.vm.saveProjectSb3();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'CanciRestaurant_V15_11_Web_Test_Save.sb3'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      status('已导出当前网页测试进度 SB3。');
+    } catch (e) { status('导出失败：' + (e.message || String(e)), true); }
+  });
+  $('resetBtn').addEventListener('click', () => {
+    if (!loaded || !confirm('确定清空当前浏览器中的网页测试存档吗？这不会修改你电脑上的原始 SB3 文件。')) return;
+    try { localStorage.removeItem(SAVE_KEY); prepareCleanTestAccount(); safeSetList('V15.10文案5', FREE_FIRST); safeSetList('V15.10文案8', FREE_MEMBER); scaffolding.greenFlag(); status('已清空网页测试存档，重新创建网页测试玩家。'); }
+    catch (e) { status('重置失败：' + (e.message || String(e)), true); }
+  });
+  window.addEventListener('beforeunload', saveSnapshot);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveSnapshot(); });
+
+  // If the page and SB3 are in the same folder (the downloadable ZIP), load automatically.
+  if (location.protocol !== 'file:') {
+    fetch('./CanciRestaurant_V15_11_Web_Test_Free.sb3').then(response => {
+      if (!response.ok) throw new Error('no bundled project');
+      return response.arrayBuffer();
+    }).then(buffer => loadProject(buffer, 'CanciRestaurant_V15_11_Web_Test_Free.sb3'))
+      .catch(() => status('请选择下载的「CanciRestaurant_V15_11_Web_Test_Free.sb3」工程文件。'));
+  }
+})();
+</script>
+</body>
+</html>
