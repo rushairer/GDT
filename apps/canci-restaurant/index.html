@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17130f">
+<meta name="description" content="灿刺饭店 V15.11 原程序网页测试版。由原始 Mind+ / Scratch 工程通过 TurboWarp Scaffolding 运行。网页测试会员与首充免费。">
+<title>灿刺饭店 V15.11 · 原程序网页测试版</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#17130f;color:#f8ecd7}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse 70% 45% at 50% -10%,#83532d66,transparent 70%),#17130f}
+.shell{width:min(1120px,calc(100% - 28px));margin:auto;padding:22px 0 36px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:12px}.mark{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,#d89a47,#8a4a22);font-size:24px;font-weight:900;color:#2a160b;box-shadow:0 6px 22px #0005}.title{font-size:18px;font-weight:850;letter-spacing:.04em}.sub{font-size:10px;color:#bca58a;letter-spacing:.14em;margin-top:3px}.tag{font-size:11px;border:1px solid #76bd8c66;background:#234b3438;color:#a6e4b5;border-radius:999px;padding:8px 12px}.intro{margin:20px 0 14px;color:#cbb89d;font-size:13px;line-height:1.7}.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}.btn{border:1px solid #806346;background:#302419;color:#f8ecd7;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}.btn.primary{background:linear-gradient(135deg,#d99a48,#a65d2c);border-color:#e6b36f;color:#26160b}.btn:disabled{opacity:.45;cursor:not-allowed}.status{font-size:12px;color:#c7b395;min-height:18px}.progress{height:6px;border-radius:99px;background:#45372a;overflow:hidden;margin:10px 0 16px}.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e8b75f,#7fd39b);transition:width .15s}.player-wrap{padding:12px;border:1px solid #8b6b4a88;border-radius:18px;background:linear-gradient(145deg,#2b2118,#1d1813);box-shadow:0 22px 60px #0008}.player-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;color:#d8c2a1;font-size:12px}.stage-box{width:min(100%,960px);aspect-ratio:4/3;margin:auto;display:flex;align-items:center;justify-content:center;background:#0e0b08;border-radius:10px;overflow:hidden}.stage-box #stage{width:100%;height:100%}.stage-box canvas{max-width:100%;max-height:100%}.foot{margin-top:14px;color:#9e8a70;font-size:11px;line-height:1.8}.foot strong{color:#d9c39f}.hidden{display:none!important}.notice{border-left:3px solid #d9a04f;padding:8px 12px;background:#a36b251a;color:#dfc8a6;font-size:12px;line-height:1.7;margin:12px 0}.right{display:flex;gap:8px;flex-wrap:wrap}@media(max-width:600px){.shell{width:calc(100% - 16px);padding-top:12px}.player-wrap{padding:6px}.btn{padding:9px 11px}.title{font-size:16px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@turbowarp/packager@3.14.0/dist/scaffolding/scaffolding-min.js"></script>
+</head>
+<body>
+<main class="shell">
+<header class="top"><div class="brand"><div class="mark">灿</div><div><div class="title">灿刺饭店</div><div class="sub">V15.11 · ORIGINAL PROJECT WEB PLAYER</div></div></div><div class="tag">网页测试版 · 会员与首充免费</div></header>
+<p class="intro">这是 Steam V15.11 原始工程的浏览器运行版本。页面通过 TurboWarp Scaffolding 加载原始 SB3，运行原项目的角色、舞台、积木脚本和素材；不是重写版，也不是演示动画。</p>
+<div class="notice">网页测试规则：首充礼包免费、会员免费开通，不接入真实支付。原工程的金币、钻石、食材、配方、员工、分店、经营和战斗逻辑仍由原始积木执行。网页测试存档与 Steam 存档相互独立。</div>
+<div class="bar"><button class="btn primary" id="loadBtn">加载原程序</button><button class="btn" id="startBtn" disabled>绿旗开始</button><button class="btn" id="stopBtn" disabled>停止</button><button class="btn" id="saveBtn" disabled>保存网页存档</button><button class="btn" id="resetBtn" disabled>重置网页存档</button><button class="btn" id="fullBtn" disabled>全屏</button></div>
+<div class="status" id="status">等待加载原始 V15.11 工程（约 15 MB）。首次加载需要下载游戏数据与运行引擎。</div><div class="progress"><i id="progress"></i></div>
+<section class="player-wrap"><div class="player-head"><span>原始 Mind+ / Scratch 舞台 · 480 × 360</span><span id="saveState">网页存档：尚未读取</span></div><div class="stage-box"><div id="stage"></div></div></section>
+<footer class="foot"><strong>程序来源：</strong>V15.11 Steam 原始 SB3 工程副本。仅将会员与首充确认提示改为免费网页测试文字，其余游戏脚本和资源保持原样。<br><strong>运行方式：</strong>浏览器内运行原项目虚拟机；不需要安装 Mind+。网页存档保存在当前浏览器 IndexedDB 中，不会写回 Steam 工程。</footer>
+</main>
+<script>
+(() => {
+  'use strict';
+  const PROJECT_BYTES = 14985191;
+  const PROJECT_SHA256 = '700e4fada5dfdfac800b02ad97e544c08a6ece1787ce3193284ea92cafce25dc';
+  const CHUNKS = Array.from({length:20},(_,i)=>`project-${String(i+1).padStart(2,'0')}.b64`);
+  const DB_NAME = 'canci-v15-11-original-webtest';
+  const DB_STORE = 'saves';
+  const DB_KEY = 'webtest-player-1';
+  const $ = id => document.getElementById(id);
+  let scaffolding = null;
+  let busy = false;
+  let autoTimer = null;
+  const status = (message) => $('status').textContent = message;
+  const progress = value => $('progress').style.width = `${Math.max(0,Math.min(100,value))}%`;
+  const setControls = ready => { $('startBtn').disabled=!ready; $('stopBtn').disabled=!ready; $('saveBtn').disabled=!ready; $('resetBtn').disabled=!ready; $('fullBtn').disabled=!ready; };
+  function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(DB_STORE);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+  async function dbGet(){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,'readonly');const req=tx.objectStore(DB_STORE).get(DB_KEY);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();});}
+  async function dbSet(value){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).put(value,DB_KEY);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});}
+  async function dbDelete(){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).delete(DB_KEY);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});}
+  async function fetchProject(){
+    const bytes=new Uint8Array(PROJECT_BYTES);let offset=0;
+    for(let i=0;i<CHUNKS.length;i++){
+      status(`下载原工程数据 ${i+1}/${CHUNKS.length}…`);progress((i/CHUNKS.length)*85);
+      const response=await fetch(`./project/${CHUNKS[i]}`,{cache:'force-cache'});
+      if(!response.ok)throw new Error(`工程分片 ${i+1} 下载失败：HTTP ${response.status}`);
+      const encoded=(await response.text()).trim();
+      const binary=atob(encoded);
+      for(let j=0;j<binary.length;j++)bytes[offset++]=binary.charCodeAt(j);
+    }
+    if(offset!==PROJECT_BYTES)throw new Error(`工程大小校验失败：${offset}/${PROJECT_BYTES}`);
+    status('校验原工程 SHA-256…');progress(90);
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    const hex=[...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,'0')).join('');
+    if(hex!==PROJECT_SHA256)throw new Error('工程 SHA-256 不匹配，已停止加载。');
+    progress(94);return bytes.buffer;
+  }
+  function snapshot(){
+    const targets=scaffolding?.vm?.runtime?.targets||[];
+    return {schema:1,projectSha:PROJECT_SHA256,savedAt:new Date().toISOString(),targets:targets.filter(t=>t.isOriginal).map(t=>{
+      const values={};for(const [id,v] of Object.entries(t.variables||{})){
+        const value=v.value;
+        if(Array.isArray(value))values[id]={type:'list',value:value.slice()};
+        else if(value===null||['string','number','boolean'].includes(typeof value))values[id]={type:'scalar',value};
+      }
+      return {id:t.id,name:t.sprite?.name||'',values};
+    })};
+  }
+  async function restore(){
+    const data=await dbGet();if(!data||data.schema!==1||data.projectSha!==PROJECT_SHA256)return false;
+    const targets=scaffolding.vm.runtime.targets;const map=new Map(targets.filter(t=>t.isOriginal).map(t=>[t.id,t]));let restored=0;
+    for(const entry of data.targets||[]){const target=map.get(entry.id);if(!target)continue;for(const [id,item] of Object.entries(entry.values||{})){const v=target.variables?.[id];if(!v)continue;v.value=item.type==='list'?(item.value||[]).slice():item.value;restored++;}}
+    $('saveState').textContent=`网页存档：已恢复 · ${new Date(data.savedAt).toLocaleString()}`;
+    return restored>0;
+  }
+  async function save(){
+    if(!scaffolding||busy)return;busy=true;
+    try{await dbSet(snapshot());$('saveState').textContent=`网页存档：已保存 · ${new Date().toLocaleTimeString()}`;status('网页存档已保存到当前浏览器。');}
+    catch(e){status(`保存失败：${e.message}`);}finally{busy=false;}
+  }
+  async function load(){
+    if(busy||scaffolding)return;busy=true;$('loadBtn').disabled=true;progress(0);
+    try{
+      if(!window.Scaffolding)throw new Error('TurboWarp 运行引擎未能加载，请检查网络后刷新页面。');
+      scaffolding=new Scaffolding.Scaffolding();scaffolding.width=480;scaffolding.height=360;scaffolding.resizeMode='preserve-ratio';scaffolding.editableLists=false;scaffolding.setUsername('网页测试玩家');scaffolding.setAccentColor('#d99a48');scaffolding.setup();scaffolding.appendTo($('stage'));
+      const project=await fetchProject();status('正在载入 V15.11 原始积木与素材…');progress(96);
+      await scaffolding.loadProject(project);
+      const restored=await restore();
+      setControls(true);$('loadBtn').textContent='原程序已加载';
+      status(restored?'原程序已加载，已恢复网页测试存档。点击绿旗开始。':'原程序已加载。点击绿旗开始；网页测试存档会独立保存。');progress(100);
+      $('startBtn').focus();
+      autoTimer=setInterval(()=>{if(document.visibilityState==='visible')save();},90000);
+    }catch(e){scaffolding=null;status(`加载失败：${e.message}`);$('loadBtn').disabled=false;progress(0);}
+    finally{busy=false;}
+  }
+  $('loadBtn').addEventListener('click',load);
+  $('startBtn').addEventListener('click',()=>{if(scaffolding){scaffolding.start();status('原始 V15.11 游戏正在运行。');}});
+  $('stopBtn').addEventListener('click',()=>{if(scaffolding){scaffolding.stopAll();status('游戏已停止。网页存档仍保留。');}});
+  $('saveBtn').addEventListener('click',save);
+  $('resetBtn').addEventListener('click',async()=>{if(!confirm('确定删除本浏览器中的灿刺饭店网页测试存档？Steam 存档不受影响。'))return;await dbDelete();$('saveState').textContent='网页存档：已清除';status('网页测试存档已清除。刷新页面后从原始工程初始状态开始。');});
+  $('fullBtn').addEventListener('click',()=>{$('stage').requestFullscreen?.();});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save();});
+  window.addEventListener('pagehide',()=>{if(scaffolding&&!busy)save();});
+})();
+</script>
+</body>
+</html>
