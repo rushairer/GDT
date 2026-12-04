@@ -1,1 +1,72 @@
-The requested file reference is not currently visible. Use files.search or files.list to rediscover the file, then retry with a returned ref_id or file_id.
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4b2e20">
+<meta name="description" content="灿刺饭店 V15.11 原始数据网页移植版。直接在浏览器经营饭店、采购食材、研究配方和挑战劫匪。">
+<title>灿刺饭店 · 浏览器正式测试版</title>
+<link rel="stylesheet" href="./styles.css">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<script defer src="./assets.js"></script>
+<script defer src="./game.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand-lockup"><div class="brand-mark">灿</div><div><div class="brand-title" data-i18n="gameTitle">灿刺饭店</div><div class="brand-sub">CANCI RESTAURANT · V15.11 WEB</div></div></div>
+    <div class="hud">
+      <div class="hud-chip"><span class="hud-icon">🪙</span><span id="goldValue">888</span><small data-i18n="gold">金币</small></div>
+      <div class="hud-chip"><span class="hud-icon">💎</span><span id="diamondValue">0</span><small data-i18n="diamond">钻石</small></div>
+      <div class="hud-chip"><span class="hud-icon">🏮</span><span id="levelValue">1</span><small data-i18n="level">饭店等级</small></div>
+      <button class="language-button" id="languageButton" type="button">简</button>
+    </div>
+  </header>
+
+  <div class="notice-line"><span class="live-dot"></span><span data-i18n="freeNotice">网页测试模式：会员与首充礼包免费，不连接真实支付。</span><span class="save-indicator" id="saveIndicator" data-i18n="saved">已自动保存</span></div>
+
+  <nav class="main-nav" id="mainNav" aria-label="游戏导航">
+    <button class="nav-button active" data-tab="kitchen"><span>🍳</span><b data-i18n="kitchen">厨房</b></button>
+    <button class="nav-button" data-tab="market"><span>🥬</span><b data-i18n="market">食材商店</b></button>
+    <button class="nav-button" data-tab="catalog"><span>📖</span><b data-i18n="catalog">菜谱图鉴</b></button>
+    <button class="nav-button" data-tab="secrets"><span>✨</span><b data-i18n="secrets">特殊秘方</b></button>
+    <button class="nav-button" data-tab="restaurant"><span>🍽️</span><b data-i18n="restaurant">餐厅经营</b></button>
+    <button class="nav-button" data-tab="staff"><span>👨‍🍳</span><b data-i18n="staff">员工</b></button>
+    <button class="nav-button" data-tab="branches"><span>🏘️</span><b data-i18n="branches">分店</b></button>
+    <button class="nav-button" data-tab="shop"><span>🛍️</span><b data-i18n="shop">商城</b></button>
+    <button class="nav-button" data-tab="help"><span>❔</span><b data-i18n="help">帮助</b></button>
+  </nav>
+
+  <main class="game-grid">
+    <section class="scene-column">
+      <div class="scene-frame">
+        <div class="scene" id="scene">
+          <div class="scene-topline"><span class="scene-title" data-i18n="sceneKitchen">灿刺厨房</span><span class="scene-level" id="sceneLevel">Lv.1 · 总店</span></div>
+          <div class="scene-bubble" id="sceneBubble" data-i18n="welcome">欢迎光临！今天想做点什么？</div>
+          <img id="chefSprite" class="chef-sprite" alt="灿刺饭店厨师">
+          <div class="scene-status" id="sceneStatus"><span class="status-dot"></span><span data-i18n="chefIdle">厨师待命中</span></div>
+          <div class="scene-tray" id="sceneTray"><div class="tray-label" data-i18n="selectedIngredients">已选食材</div><div id="stageSelection" class="stage-selection"><span class="empty-selection" data-i18n="noneSelected">尚未选择</span></div></div>
+        </div>
+      </div>
+      <div class="scene-meta"><span id="masteryCount">已掌握 4 / 10,415</span><span id="ingredientCount">食材 790 种</span><span id="specialtyCount">拿手菜 0 / 3</span></div>
+      <div class="quick-actions">
+        <button class="quick-button" data-action="cook-selected">🔥 <span data-i18n="cookNow">立即烹饪</span></button>
+        <button class="quick-button alt" data-action="clear-selection">↺ <span data-i18n="clear">清空选择</span></button>
+        <button class="quick-button alt" data-action="toggle-restaurant">🚪 <span id="openRestaurantText" data-i18n="openRestaurant">开始营业</span></button>
+      </div>
+    </section>
+
+    <section class="control-panel" aria-live="polite">
+      <div class="panel-heading"><div><div class="panel-kicker" id="panelKicker">KITCHEN</div><h1 id="panelTitle" data-i18n="kitchen">厨房</h1><p id="panelSubtitle" data-i18n="kitchenSubtitle">选择食材，组合配方，完成烹饪。</p></div><div class="panel-badge" id="panelBadge">V15.11</div></div>
+      <div id="panelContent" class="panel-content"><div class="loading-state"><div class="loading-spinner"></div><b data-i18n="loading">正在载入 790 种食材与 10,415 道配方…</b></div></div>
+    </section>
+  </main>
+
+  <footer class="footer"><span>CANCI RESTAURANT · V15.11</span><span data-i18n="footerText">浏览器独立测试版 · 存档保存在当前浏览器</span><span id="dataStatus">DATA: LOADING</span></footer>
+</div>
+<div id="toast" class="toast" role="status"></div>
+<div id="modalRoot"></div>
+<script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
+</body>
+</html>
