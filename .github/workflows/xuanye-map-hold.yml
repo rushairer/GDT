@@ -1,0 +1,89 @@
+name: Xuanye map held-key responsiveness
+on:
+  push:
+    branches: ['test/xuanye-map-hold']
+permissions:
+  contents: read
+jobs:
+  browser-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Test continuous presses without native repeats
+        run: |
+          mkdir -p /tmp/xuanye-test
+          ln -s "$PWD" /tmp/xuanye-test/GDT
+          python -m http.server 8765 --directory /tmp/xuanye-test >/tmp/xuanye-http.log 2>&1 &
+          sleep 2
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import json
+          url='http://127.0.0.1:8765/GDT/apps/xuanye-map/'
+          src=Path('apps/xuanye-map/index.html').read_text()
+          hook="""window.__holdTest={events:[],state(){return {cx,cy,terrain:terrain.slice(),held:heldKeys.size}},setup(){points=[];pointIndex=null;terrain=[];revision++;clearTerrainTiles();cx=cy=0;s=1;dir=0;brushPixel=null;document.getElementById('showHeight').checked=true;document.getElementById('diameter').value=100;document.getElementById('targetHeight').value=3750;draw()}};const oldKeyPan=keyPan,oldChange=changeHeight,oldSet=setHeight;keyPan=function(v,r){__holdTest.events.push({k:v.join(','),t:performance.now()});oldKeyPan(v,r)};changeHeight=function(d,k){__holdTest.events.push({k:String(d),t:performance.now()});oldChange(d,k)};setHeight=function(k){__holdTest.events.push({k:'set',t:performance.now()});oldSet(k)};"""
+          src=src.replace('new ResizeObserver(resize)',hook+'new ResizeObserver(resize)')
+          with sync_playwright() as p:
+            browser=p.chromium.launch(args=['--no-sandbox'])
+            for name,size in [('desktop',{'width':1280,'height':800}),('mobile',{'width':390,'height':844})]:
+              page=browser.new_page(viewport=size,is_mobile=name=='mobile',has_touch=name=='mobile')
+              errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+              page.route(url,lambda route:route.fulfill(status=200,content_type='text/html',body=src))
+              assert page.goto(url).status==200
+              page.wait_for_timeout(150)
+              page.evaluate('__holdTest.setup()')
+              result={}
+              for k in 'cvbg567':
+                page.evaluate('__holdTest.events.length=0')
+                pre=page.evaluate('__holdTest.state()')
+                # Exactly one keydown: browser has no synthetic native repeats.
+                page.keyboard.down(k)
+                page.wait_for_timeout(115)
+                early=page.evaluate('__holdTest.events.length')
+                assert early>=3,(k,early)
+                page.wait_for_timeout(245)
+                page.keyboard.up(k)
+                events=page.evaluate('__holdTest.events')
+                n=len(events);gaps=[b['t']-a['t'] for a,b in zip(events,events[1:])]
+                assert 9<=n<=16,(k,n)
+                assert max(gaps)<85,(k,gaps)
+                post=page.evaluate('__holdTest.state()')
+                page.wait_for_timeout(120)
+                assert page.evaluate('__holdTest.events.length')==n
+                assert page.evaluate('__holdTest.state().held')==0
+                if k in 'cvbg':
+                  dx,dy={'c':(-20,0),'v':(0,-20),'b':(20,0),'g':(0,20)}[k]
+                  assert abs(post['cx']-pre['cx']-dx*n)<1e-6 and abs(post['cy']-pre['cy']-dy*n)<1e-6,(k,post,pre,n)
+                else:
+                  edits=post['terrain'][len(pre['terrain']):]
+                  assert len(edits)==n and all(e['d']=={'5':250,'6':-250,'7':3750}[k] for e in edits)
+                  if k=='7':assert all(e['set'] is True for e in edits)
+                  assert page.evaluate("JSON.parse(localStorage.getItem('xuanye-map-terrain-v1')).length")==len(post['terrain'])
+                result[k]={'early':early,'total':n,'max_gap_ms':round(max(gaps),1)}
+              # Native repeats sent rapidly must not add one action per native event.
+              page.evaluate('__holdTest.events.length=0')
+              page.keyboard.down('c')
+              for _ in range(25):page.keyboard.down('c')
+              page.keyboard.up('c')
+              assert page.evaluate('__holdTest.events.length')<12
+              # Two simultaneous keys both repeat; blur clears held keys.
+              page.keyboard.down('b');page.keyboard.down('g');page.wait_for_timeout(120)
+              assert page.evaluate('__holdTest.state().held')==2
+              page.evaluate("window.dispatchEvent(new Event('blur'))")
+              n=page.evaluate('__holdTest.events.length');page.wait_for_timeout(120)
+              assert page.evaluate('__holdTest.state().held')==0 and page.evaluate('__holdTest.events.length')==n
+              page.keyboard.up('b');page.keyboard.up('g')
+              page.keyboard.down('c');page.locator('#search').focus()
+              n=page.evaluate('__holdTest.events.length');page.wait_for_timeout(120)
+              assert page.evaluate('__holdTest.state().held')==0 and page.evaluate('__holdTest.events.length')==n
+              page.keyboard.up('c')
+              assert not errors,errors
+              print(name,json.dumps(result),flush=True)
+              page.close()
+            browser.close()
+          print('ALL SEVEN HELD KEYS PASS')
+          PY
