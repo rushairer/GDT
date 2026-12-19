@@ -15,13 +15,15 @@ jobs:
       - run: pip install playwright && python -m playwright install --with-deps chromium
       - name: Test desktop and mobile without deploying
         run: |
-          python -m http.server 8765 > /tmp/xuanye-http.log 2>&1 &
+          mkdir -p /tmp/xuanye-test
+          ln -s "$PWD" /tmp/xuanye-test/GDT
+          python -m http.server 8765 --directory /tmp/xuanye-test > /tmp/xuanye-http.log 2>&1 &
           sleep 2
           python - <<'PY'
-          from playwright.sync_api import sync_playwright
+          from playwright.sync_api import sync_playwright, expect
           import json,re
           from pathlib import Path
-          url="http://127.0.0.1:8765/apps/xuanye-map/"
+          url="http://127.0.0.1:8765/GDT/apps/xuanye-map/"
           def count(page): 
            page.wait_for_timeout(150)
            return tuple(map(int,re.search(r'点位总数 (\d+) ｜ 当前绘制 (\d+)',page.locator('#status').inner_text()).groups()))
@@ -36,8 +38,8 @@ jobs:
             assert page.locator('canvas').bounding_box()['height']>120
             assert page.evaluate("""()=>{let c=document.querySelector('canvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return d.some((x,i)=>i%4===3&&x>0)}""")
             page.locator('#reset').click(); assert count(page)[1]<150
-            page.locator('#search').fill('果芳世界');page.locator('#results').select_option(label='果芳世界');assert '(-180000, 270000)' in page.locator('#status').inner_text() or count(page)[1]>0
-            page.locator('#weight').select_option('1');assert count(page)[1]==0
+            page.locator('#search').fill('果芳世界');page.locator('#results').select_option(label='果芳世界');expect(page.locator('#status')).to_contain_text('(-180000, 270000)')
+            page.locator('#weight').select_option('1');expect(page.locator('#status')).to_contain_text('当前绘制 0 ｜', timeout=5000)
             page.locator('#weight').select_option('10');page.locator('#rotate').click();page.locator('#plus').click();page.locator('#minus').click()
             # add and persist
             answers=iter(['123','456','5','验证点'])
@@ -50,7 +52,7 @@ jobs:
             assert any(x['name']=='验证点改名' and x['w']==6 for x in page.evaluate("JSON.parse(localStorage.getItem('xuanye-map-v1'))"))
             with page.expect_download() as dl: page.locator('#export').click()
             assert len(json.loads(Path(dl.value.path()).read_text()))==151
-            page.on('dialog',lambda d:d.accept());page.locator('#file').set_input_files({'name':'test.json','mimeType':'application/json','buffer':json.dumps([{'x':123,'y':456,'w':1,'name':'import'}]).encode()});assert count(page)==(1,1)
+            page.on('dialog',lambda d:d.accept());page.locator('#file').set_input_files({'name':'test.json','mimeType':'application/json','buffer':json.dumps([{'x':123,'y':456,'w':1,'name':'import'}]).encode()});expect(page.locator('#status')).to_contain_text('点位总数 1 ｜ 当前绘制 1 ｜')
             assert not errors,errors
             print(('mobile' if mobile else 'desktop')+': layout, render, culling, search, filters, rotate, zoom, add, edit, persist, import, export, refresh PASS')
             ctx.close()
