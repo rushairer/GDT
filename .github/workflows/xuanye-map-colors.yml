@@ -1,0 +1,47 @@
+name: Xuanye map altitude color test
+on:
+  push:
+    branches: ['test/xuanye-map-colors']
+permissions:
+  contents: read
+jobs:
+  browser-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Verify altitude colors and legend
+        run: |
+          mkdir -p /tmp/xuanye-test
+          ln -s "$PWD" /tmp/xuanye-test/GDT
+          python -m http.server 8765 --directory /tmp/xuanye-test >/tmp/xuanye-http.log 2>&1 &
+          sleep 2
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          url='http://127.0.0.1:8765/GDT/apps/xuanye-map/'
+          src=Path('apps/xuanye-map/index.html').read_text()
+          hook="""window.__testHeight=h=>{points=[];pointIndex=null;terrain=[{x:0,y:0,r:100000,d:h,set:true}];revision++;clearTerrainTiles();cx=cy=0;s=1;dir=0;document.getElementById('showHeight').checked=true;draw();return Array.from(ctx.getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data)};"""
+          src=src.replace('new ResizeObserver(resize)',hook+'new ResizeObserver(resize)')
+          with sync_playwright() as p:
+            browser=p.chromium.launch(args=['--no-sandbox'])
+            for size in [{'width':1280,'height':800},{'width':390,'height':844}]:
+              page=browser.new_page(viewport=size)
+              errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+              page.route(url,lambda route:route.fulfill(status=200,content_type='text/html',body=src))
+              assert page.goto(url).status==200
+              expected=[(2499,[255,255,0]),(2500,[255,165,0]),(4999,[255,165,0]),(5000,[255,0,0]),(7499,[255,0,0]),(7500,[128,0,128]),(9999,[128,0,128]),(10000,[255,255,255])]
+              for height,col in expected:
+                actual=page.evaluate('__testHeight',height)
+                assert actual==col+[255],(height,actual,col)
+              legend=page.locator('#legend').inner_text()
+              assert all(x in legend for x in ['2500～5000','5000～7500','7500～10000','≥10000']),legend
+              assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+              assert not errors,errors
+              print(size,'all altitude boundaries, rendered pixels and legend PASS')
+              page.close()
+            browser.close()
+          PY
