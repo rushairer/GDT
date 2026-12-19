@@ -1,0 +1,111 @@
+name: Xuanye map performance validation
+on:
+  push:
+    branches: ['test/xuanye-map-perf']
+permissions:
+  contents: read
+jobs:
+  browser-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Compare baseline and optimized in Chromium
+        run: |
+          mkdir -p /tmp/xuanye-test
+          ln -s "$PWD" /tmp/xuanye-test/GDT
+          python -m http.server 8765 --directory /tmp/xuanye-test >/tmp/xuanye-http.log 2>&1 &
+          sleep 2
+          python - <<'PYCODE'
+          from playwright.sync_api import sync_playwright, expect
+          from pathlib import Path
+          import json, subprocess, re, statistics
+          URL='http://127.0.0.1:8765/GDT/apps/xuanye-map/'
+          base=subprocess.check_output(['git','show','51bfff98c93c0b48371ede59723c39d661a137e5:apps/xuanye-map/index.html'],text=True)
+          candidate=Path('apps/xuanye-map/index.html').read_text()
+          def hook(src,new):
+              extra='pointIndex=null;clearTerrainTiles();' if new else ''
+              stats='({builds:tileBuilds,hits:tileHits,tiles:tiles.size})' if new else 'null'
+              js='''window.__test={
+                setup(p,t){points=p;terrain=t;revision++;EXTRA cx=cy=0;s=1;dir=0;$('showHeight').checked=true;$('showContours').checked=true;$('weight').value=10;draw()},
+                frame(x,y,z,r=0){cx=x;cy=y;s=z;dir=r;let start=performance.now();draw();return performance.now()-start},
+                visible(){return visible.map(v=>v.p.name)}, stats(){return STATS},
+                pixel(x,y){let d=devicePixelRatio||1;return Array.from(ctx.getImageData(Math.floor(x*d),Math.floor(y*d),1,1).data)},
+                center(){return [cx,cy,s]}
+              };'''.replace('EXTRA',extra).replace('STATS',stats)
+              return src.replace('new ResizeObserver(resize)',js+'new ResizeObserver(resize)')
+          def stats(vals):
+              return {'mean':round(statistics.mean(vals),2),'p95':round(sorted(vals)[int(.95*(len(vals)-1))],2)}
+          with sync_playwright() as p:
+              browser=p.chromium.launch(args=['--no-sandbox'])
+              results={}
+              for mobile,size in [(False,{'width':1280,'height':800}),(True,{'width':390,'height':844})]:
+                device='mobile' if mobile else 'desktop'
+                results[device]={}
+                for name,src in [('baseline',base),('optimized',candidate)]:
+                  ctx=browser.new_context(viewport=size,has_touch=mobile,is_mobile=mobile,device_scale_factor=2 if mobile else 1,accept_downloads=True)
+                  page=ctx.new_page(); errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+                  page.route(URL,lambda route:route.fulfill(status=200,content_type='text/html',body=hook(src,name=='optimized')))
+                  assert page.goto(URL).status==200
+                  page.wait_for_timeout(150)
+                  assert '点位总数 150' in page.locator('#status').inner_text()
+                  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                  box=page.locator('canvas').bounding_box(); assert box['height']>120
+                  # Same synthetic workload for both: clustered events and broad point field.
+                  result=page.evaluate('''() => {
+                    const points=Array.from({length:8000},(_,i)=>({x:(i%100-50)*35,y:(Math.floor(i/100)-40)*35,w:i%10+1,name:'p'+i}));
+                    const terrain=Array.from({length:70},(_,i)=>({x:(i%10-5)*95,y:(Math.floor(i/10)-3)*100,r:140+(i%4)*30,d:(i%2?1:-1)*(500+i*55)}));
+                    __test.setup(points,terrain);
+                    let pan=[],zoom=[],checks=[];
+                    for(let i=0;i<80;i++){pan.push(__test.frame(i*3-120,Math.sin(i/10)*80,1));if(i%20===0)checks.push(__test.visible())}
+                    for(let i=0;i<70;i++)zoom.push(__test.frame(0,0,Math.pow(1.012,i%35),0));
+                    return {pan,zoom,checks,cache:__test.stats()};
+                  }''')
+                  results[device][name]={'pan':stats(result['pan']),'zoom':stats(result['zoom']),'cache':result['cache']}
+                  if name=='baseline':expected=result['checks']
+                  else:
+                    assert result['checks']==expected,'spatial index changed visible marker order/content'
+                    assert result['cache']['hits']>result['cache']['builds'] and result['cache']['tiles']<=192,result['cache']
+                    # Terrain exact palette, all rotations, area isolation, contour toggle, point clipping.
+                    page.evaluate("() => __test.setup([], [{x:0,y:0,r:1000,d:5000,set:true}])")
+                    for d in range(4):
+                      page.evaluate('(d)=>__test.frame(0,0,1,d)',d)
+                      w,h=box['width'],box['height']
+                      assert page.evaluate('([x,y])=>__test.pixel(x,y)',[w/2,h/2])==[128,0,128,255]
+                    page.evaluate("() => {document.getElementById('showContours').checked=false;__test.frame(0,0,1)}")
+                    assert page.evaluate('([x,y])=>__test.pixel(x,y)',[w/2,h/2])==[128,0,128,255]
+                    # Actual pointer and wheel dispatch, not just direct rendering.
+                    x,y=box['x']+w/2,box['y']+h/2
+                    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+50,y+20,steps=15);page.mouse.up()
+                    page.wait_for_timeout(100)
+                    assert page.evaluate('__test.center()[0]') < -40
+                    page.mouse.wheel(0,-120);page.wait_for_timeout(100)
+                    assert page.evaluate('__test.center()[2]')>1
+                    # Reload original points, use actual UI terrain modifiers and export/import.
+                    page.reload();page.wait_for_timeout(100)
+                    page.locator('#reset').click();page.locator('#showHeight').check()
+                    page.locator('#diameter').fill('500');page.locator('#targetHeight').fill('1500');page.locator('#setHeight').click()
+                    page.wait_for_timeout(100)
+                    assert page.evaluate("JSON.parse(localStorage.getItem('xuanye-map-terrain-v1')).at(-1).d")==1500
+                    page.locator('#raise').click();page.locator('#lower').click()
+                    assert page.evaluate("JSON.parse(localStorage.getItem('xuanye-map-terrain-v1')).length")==3
+                    page.locator('#showContours').uncheck();page.locator('#showContours').check()
+                    page.locator('#autoWeight').check();page.locator('#plus').click();expect(page.locator('#weight')).to_have_value('10')
+                    page.locator('#search').fill('果芳世界');page.locator('#results').select_option(label='果芳世界');expect(page.locator('#status')).to_contain_text('(-180000, 270000)')
+                    with page.expect_download() as dl: page.locator('#export').click()
+                    exported=json.loads(Path(dl.value.path()).read_text());assert len(exported['points'])==150 and len(exported['terrain'])==3
+                    page.on('dialog',lambda d:d.accept())
+                    page.locator('#file').set_input_files({'name':'test.json','mimeType':'application/json','buffer':json.dumps({'version':2,'points':[{'x':123,'y':456,'w':1,'name':'import'}],'terrain':[]}).encode()})
+                    expect(page.locator('#status')).to_contain_text('点位总数 1')
+                    page.reload();expect(page.locator('#status')).to_contain_text('点位总数 1')
+                  assert not errors, errors
+                  ctx.close()
+                print(device, json.dumps(results[device],ensure_ascii=False),flush=True)
+              browser.close()
+          print('BROWSER PERFORMANCE AND REGRESSION PASS',flush=True)
+          PYCODE
