@@ -1,0 +1,101 @@
+name: Xuanye map keyboard pressure test
+on:
+  push:
+    branches: ['test/xuanye-map-keyboard']
+permissions:
+  contents: read
+jobs:
+  browser-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Chromium keyboard repeat and exact terrain validation
+        run: |
+          mkdir -p /tmp/xuanye-test
+          ln -s "$PWD" /tmp/xuanye-test/GDT
+          python -m http.server 8765 --directory /tmp/xuanye-test >/tmp/xuanye-http.log 2>&1 &
+          sleep 2
+          python - <<'PYCODE'
+          from playwright.sync_api import sync_playwright, expect
+          from pathlib import Path
+          import json, subprocess, statistics
+          url='http://127.0.0.1:8765/GDT/apps/xuanye-map/'
+          base=subprocess.check_output(['git','show','124b12a294c0af8df6c595f42e0643776d6df77a:apps/xuanye-map/index.html'],text=True)
+          new=Path('apps/xuanye-map/index.html').read_text()
+          def instrument(src,optimized):
+              # Observe actual app drawing; all keyboard operations use unmodified event handlers.
+              ext='tileUpdates' if optimized else '0'
+              hook='''window.__test={setup(p,t){points=p;pointIndex=null;terrain=t;revision++;clearTerrainTiles();cx=cy=0;s=1;dir=0;brushPixel=null;$('showHeight').checked=true;$('showContours').checked=true;$('diameter').value=600;draw()},
+                state(){return {cx,cy,s,dir,terrain,builds:tileBuilds,hits:tileHits,updates:UPDATES,tiles:tiles.size}},
+                pixels(){return Array.from(ctx.getImageData(0,0,c.width,c.height).data)},
+                rotate(d){dir=d;draw()}, render(){draw()}, reset(){cx=cy=0;s=1;dir=0;draw()},
+                sameCold(){const old=__test.pixels();tiles.clear();terrainIndex=null;terrainIndexRevision=-1;RESETINDEX draw();const fresh=__test.pixels();return old.length===fresh.length&&old.every((v,i)=>v===fresh[i])}, timing:[], writes:0};
+                const origDraw=draw;draw=function(){const t=performance.now();origDraw();__test.timing.push(performance.now()-t)};
+                const oldWrite=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===terrainKey)__test.writes++;return oldWrite.call(this,k,v)};'''.replace('UPDATES',ext).replace('RESETINDEX','terrainIndexedCount=0;' if optimized else '')
+              return src.replace('new ResizeObserver(resize)',hook+'new ResizeObserver(resize)')
+          def stat(a):
+              a=sorted(a)
+              return {'mean':round(statistics.mean(a),2),'p95':round(a[int(.95*(len(a)-1))],2),'max':round(max(a),2),'frames':len(a)}
+          with sync_playwright() as p:
+            browser=p.chromium.launch(args=['--no-sandbox'])
+            for mode,size in [('desktop',{'width':1280,'height':800}),('mobile',{'width':390,'height':844})]:
+              comparison={}
+              for name,source in [('base',base),('new',new)]:
+                ctx=browser.new_context(viewport=size,has_touch=mode=='mobile',is_mobile=mode=='mobile',device_scale_factor=2 if mode=='mobile' else 1)
+                page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+                page.route(url,lambda route:route.fulfill(status=200,content_type='text/html',body=instrument(source,name=='new')))
+                assert page.goto(url).status==200
+                page.wait_for_timeout(100)
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                page.evaluate('''()=>{let points=Array.from({length:8000},(_,i)=>({x:(i%100-50)*35,y:(Math.floor(i/100)-40)*35,w:i%10+1,name:'p'+i})),terrain=Array.from({length:90},(_,i)=>({x:(i%10-5)*95,y:(Math.floor(i/10)-4)*100,r:140+(i%4)*30,d:(i%2?1:-1)*(500+i*55)}));__test.setup(points,terrain)}''')
+                # Use key repeat events at 30 Hz; each event must preserve one 20px step or height edit.
+                # Actual Chromium keyboard.down repeated generates repeat=true.
+                def hold(k,n):
+                  page.keyboard.down(k)
+                  for i in range(n-1):
+                    page.wait_for_timeout(25)
+                    page.keyboard.down(k)
+                  page.keyboard.up(k)
+                  page.wait_for_timeout(80)
+                page.evaluate('()=>{__test.timing.length=0;__test.writes=0}')
+                for key,expected in [('c',(-400,0)),('v',(-400,-400)),('b',(0,-400)),('g',(0,0))]:
+                  hold(key,20)
+                  st=page.evaluate('__test.state()')
+                  assert abs(st['cx']-expected[0])<1e-6 and abs(st['cy']-expected[1])<1e-6,(key,st['cx'],st['cy'])
+                pan=stat(page.evaluate('__test.timing'))
+                page.evaluate('()=>{__test.timing.length=0;__test.writes=0}')
+                before=page.evaluate('__test.state()')
+                hold('5',45);hold('6',45)
+                after=page.evaluate('__test.state()')
+                edits=after['terrain'][len(before['terrain']):]
+                assert len(edits)==90 and [e['d'] for e in edits]==[250]*45+[-250]*45
+                assert all(e['x']==0 and e['y']==0 and e['r']==300 for e in edits)
+                assert page.evaluate("JSON.parse(localStorage.getItem('xuanye-map-terrain-v1')).length")==180
+                timing=stat(page.evaluate('__test.timing'))
+                writes=page.evaluate('__test.writes')
+                # Verify exact visible colors against a cold recomputation with same tile grid position.
+                # Full pixel buffers include deterministic marker/contour rendering.
+                if name=='new':
+                  assert after['builds']==before['builds'],(before['builds'],after['builds'])
+                  assert after['updates']>0 and writes<10,(after['updates'],writes)
+                  # Direct cold cache check via hooked function below.
+                  assert page.evaluate('__test.sameCold()')
+                comparison[name]={'pan':pan,'edit':timing,'writes':writes,'builds':after['builds']-before['builds'],'updates':after['updates']-before['updates']}
+                # Rotation and directions; typing in a field does not move map; persistence survives reload.
+                page.evaluate('__test.rotate(1)')
+                hold('c',2);st=page.evaluate('__test.state()');assert abs(st['cx'])<1e-6 and abs(st['cy']+40)<1e-6
+                page.locator('#search').fill('cvbg56');page.keyboard.press('c');assert abs(page.evaluate('__test.state().cy')+40)<1e-6
+                page.reload();page.wait_for_timeout(100)
+                assert page.evaluate("JSON.parse(localStorage.getItem('xuanye-map-terrain-v1')).length")==180
+                assert not errors,errors
+                ctx.close()
+              print(mode,json.dumps(comparison),flush=True)
+            browser.close()
+          print('KEYBOARD LONG PRESS AND TERRAIN REGRESSION PASS',flush=True)
+          PYCODE
